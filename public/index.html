@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<!-- NABIZ ana sayfası: giriş, ilgi alanı seçimi ve canlı haber akışı (arama, çeviri, sinema paneli, araştırma modu) tek sayfalık uygulama olarak burada. Mantık nabiz-mantik.js, araştırma nabiz-arastirma.js, sinema nabiz-sinema.js dosyalarından gelir. -->
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NABIZ · Global Canlı Haber Merkezi</title>
+<meta name="theme-color" content="#07080c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NABIZ">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ikon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Stil: temel sıfırlama ve renk değişkenleri (koyu tema varsayılan, açık tema ayrı). */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07080c;--panel:#11131c;--panel2:#171a26;--panel3:#1e2230;
+  --bd:rgba(255,255,255,.08);--bd2:rgba(255,255,255,.16);
+  --tx:#e9ebf2;--mu:#8f95ab;--mu2:#606679;
+  --acc:#6d5efc;--acc2:#f43f8e;--ok:#22c55e;--warn:#f59e0b;--live:#ff3b42;
+  --r:14px;--rs:10px;--sh:0 18px 50px rgba(0,0,0,.5);
+  --grad:linear-gradient(135deg,var(--acc),var(--acc2));
+}
+/* Açık tema renkleri: aynı değişkenler açık değerlerle ezilir. */
+html[data-theme="light"]{
+  --bg:#f4f5f9;--panel:#ffffff;--panel2:#f7f8fc;--panel3:#eef0f7;
+  --bd:rgba(10,12,25,.09);--bd2:rgba(10,12,25,.18);
+  --tx:#111420;--mu:#5d6478;--mu2:#8a90a2;--sh:0 12px 34px rgba(20,25,60,.12);
+}
+/* Genel sayfa ve yazı ayarları (gövde, kaydırma çubuğu, bağlantı, gizleme sınıfı). */
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:20px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+.hidden{display:none!important}
+
+/* Ortak bileşenler: düğmeler ve form alanları. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:var(--rs);
+  background:var(--panel2);border:1px solid var(--bd);font-weight:600;font-size:14px;transition:.18s;white-space:nowrap}
+.btn:hover{background:var(--panel3);border-color:var(--bd2);transform:translateY(-1px)}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 24px rgba(109,94,252,.32)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.field label{font-size:12.5px;font-weight:600;color:var(--mu)}
+.field input{padding:13px 14px;border-radius:var(--rs);background:var(--panel2);border:1px solid var(--bd);outline:none;transition:.18s}
+.field input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(109,94,252,.18)}
+.err{color:#ff6b6b;font-size:13px;min-height:18px;margin:-4px 0 8px}
+
+/* ---- giriş ---- */
+#authScreen{min-height:100dvh;display:grid;place-items:center;padding:24px;position:relative;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;pointer-events:none;animation:float 14s ease-in-out infinite}
+.blob.a{width:460px;height:460px;background:#6d5efc;top:-140px;left:-120px}
+.blob.b{width:420px;height:420px;background:#f43f8e;bottom:-150px;right:-110px;animation-delay:-5s}
+.blob.c{width:320px;height:320px;background:#0ea5e9;top:45%;left:52%;animation-delay:-9s;opacity:.32}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(38px,-46px) scale(1.14)}}
+.auth-card{position:relative;z-index:2;width:100%;max-width:420px;background:var(--panel);border:1px solid var(--bd);
+  border-radius:22px;padding:34px 30px;box-shadow:var(--sh)}
+.brand{display:flex;align-items:center;gap:11px;justify-content:center;margin-bottom:6px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--live);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(255,59,66,0)}100%{box-shadow:0 0 0 0 rgba(255,59,66,0)}}
+.brand h1{font-size:27px;font-weight:800;letter-spacing:-.6px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--mu);font-size:13.5px;margin-bottom:24px}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:22px}
+.tabs button{flex:1;padding:9px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mu);transition:.18s}
+.tabs button.on{background:var(--panel3);color:var(--tx)}
+.note{margin-top:18px;padding:11px 13px;border-radius:10px;background:rgba(245,158,11,.1);
+  border:1px solid rgba(245,158,11,.28);color:#e0aa4e;font-size:11.8px;line-height:1.6}
+
+/* ---- ilgi alanları ---- */
+#onbScreen{min-height:100dvh;padding:40px 20px 120px;max-width:980px;margin:0 auto}
+.onb-head{text-align:center;margin-bottom:30px}
+.onb-head h2{font-size:29px;font-weight:800;letter-spacing:-.7px;margin-bottom:8px}
+.onb-head p{color:var(--mu);font-size:14.5px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.chip{display:flex;align-items:center;gap:11px;padding:15px 16px;border-radius:var(--r);background:var(--panel);
+  border:1px solid var(--bd);transition:.18s;text-align:left;position:relative}
+.chip:hover{border-color:var(--bd2);transform:translateY(-2px)}
+.chip .ic{font-size:21px}
+.chip .nm{font-weight:600;font-size:14px}
+.chip.on{border-color:var(--acc);background:linear-gradient(135deg,rgba(109,94,252,.16),rgba(244,63,142,.1))}
+.chip.on::after{content:"\2713";position:absolute;top:7px;right:10px;font-size:12px;font-weight:800;color:var(--acc)}
+.onb-bar{position:fixed;bottom:0;left:0;right:0;padding:16px 20px;background:var(--bg);border-top:1px solid var(--bd);
+  display:flex;gap:14px;align-items:center;justify-content:center;z-index:40}
+
+/* ---- uygulama ---- */
+#appScreen{min-height:100dvh;display:flex;flex-direction:column}
+header.top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--bd)}
+.top-in{display:flex;align-items:center;gap:13px;padding:11px 18px;max-width:none;margin:0}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;letter-spacing:-.4px;flex-shrink:0}
+.logo span.t{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.search{flex:1;max-width:460px;position:relative}
+.search input{width:100%;padding:10px 14px 10px 38px;border-radius:11px;background:var(--panel2);
+  border:1px solid var(--bd);outline:none;font-size:14px;transition:.18s}
+.search input:focus{border-color:var(--acc)}
+.search .mag{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mu2)}
+.spacer{flex:1}
+.pill{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:99px;background:rgba(255,59,66,.12);
+  border:1px solid rgba(255,59,66,.3);font-size:12px;font-weight:700;color:#ff6b70;white-space:nowrap}
+.pill .dot{width:7px;height:7px}
+.pill.off{background:var(--panel2);border-color:var(--bd);color:var(--mu)}
+.pill.off .dot{background:var(--mu2);animation:none}
+.icobtn{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--panel2);
+  border:1px solid var(--bd);font-size:15px;transition:.18s;flex-shrink:0}
+.icobtn:hover{background:var(--panel3);border-color:var(--bd2)}
+.icobtn.on{background:var(--acc);border-color:transparent;color:#fff}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--grad);display:grid;place-items:center;
+  font-weight:800;font-size:14px;color:#fff;flex-shrink:0;cursor:pointer}
+.menu{position:absolute;right:16px;top:60px;width:238px;background:var(--panel);border:1px solid var(--bd);
+  border-radius:var(--r);box-shadow:var(--sh);padding:7px;z-index:60}
+.menu .who{padding:11px 12px;border-bottom:1px solid var(--bd);margin-bottom:6px}
+.menu .who b{display:block;font-size:14px}
+.menu .who small{color:var(--mu);font-size:11.5px}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:9px;font-size:13.5px;text-align:left}
+.menu button:hover{background:var(--panel2)}
+
+/* Son dakika kayan şeridi (ticker): sürekli kayan başlıklar, üzerine gelince durur. */
+.ticker{display:flex;align-items:center;border-bottom:1px solid var(--bd);background:var(--panel);overflow:hidden}
+.ticker .tag2{display:flex;align-items:center;gap:7px;padding:8px 14px;background:var(--live);color:#fff;
+  font-size:11.5px;font-weight:800;letter-spacing:.6px;flex-shrink:0}
+.ticker .win{overflow:hidden;flex:1}
+.ticker .track{display:flex;gap:44px;white-space:nowrap;animation:slide 70s linear infinite;padding-left:24px;width:max-content}
+.ticker:hover .track{animation-play-state:paused}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.ticker .track a{font-size:13px;color:var(--mu);padding:8px 0}
+.ticker .track a:hover{color:var(--tx)}
+.ticker .track a b{color:var(--acc);font-weight:700;margin-right:6px}
+
+/* Sayfa iskeleti: sol kenar çubuğu (zaman aralığı, başlıklar, ayarlar) ve ana içerik. */
+.wrap{display:flex;gap:22px;max-width:none;width:100%;margin:0;padding:20px 18px 70px 10px;flex:1}
+.wrap>main,.wrap>section,.wrap>div:last-child{min-width:0;flex:1}
+aside{width:232px;flex-shrink:0;position:sticky;top:78px;align-self:flex-start;max-height:calc(100dvh - 96px);overflow-y:auto;padding-bottom:20px}
+.sec{margin-bottom:22px}
+.sec h4{font-size:11px;font-weight:700;letter-spacing:1.1px;color:var(--mu2);text-transform:uppercase;margin-bottom:10px;padding-left:4px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav button{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;font-size:13.5px;
+  font-weight:500;color:var(--mu);transition:.15s;text-align:left;width:100%}
+.nav button:hover{background:var(--panel2);color:var(--tx)}
+.nav button.on{background:var(--panel3);color:var(--tx);font-weight:600}
+.nav button .ic{font-size:15px;width:20px;text-align:center}
+.nav button .n{margin-left:auto;font-size:10.5px;color:var(--mu2);background:var(--panel2);padding:2px 7px;border-radius:99px}
+.nav button.on .n{background:var(--acc);color:#fff}
+.ranges{display:flex;flex-direction:column;gap:6px}
+.rbtn{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);
+  background:var(--panel);transition:.16s;text-align:left}
+.rbtn:hover{border-color:var(--bd2)}
+.rbtn b{font-size:13.5px;font-weight:600}
+.rbtn small{font-size:11px;color:var(--mu2)}
+.rbtn.on{border-color:var(--acc);background:linear-gradient(135deg,rgba(109,94,252,.15),rgba(244,63,142,.08))}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;font-size:13px;color:var(--mu)}
+.row select{background:var(--panel2);border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:12.5px;outline:none}
+.sw{position:relative;width:40px;height:22px;border-radius:99px;background:var(--panel3);border:1px solid var(--bd);transition:.2s;flex-shrink:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--mu);transition:.2s}
+.sw.on{background:var(--acc);border-color:transparent}
+.sw.on::after{left:20px;background:#fff}
+.hint{font-size:11px;color:var(--mu2);line-height:1.5;padding:2px 4px 6px}
+
+/* Ana içerik başlığı ve dil süzgeç çubuğu. */
+main{flex:1;min-width:0}
+.mhead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+.mhead h2{font-size:25px;font-weight:800;letter-spacing:-.6px}
+.mhead .meta{font-size:12.5px;color:var(--mu);margin-top:4px}
+.dilbar{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 18px}
+.dilbar button{padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;color:var(--mu);
+  background:var(--panel2);border:1px solid var(--bd);transition:.15s}
+.dilbar button:hover{border-color:var(--bd2);color:var(--tx)}
+.dilbar button.on{background:var(--acc);border-color:transparent;color:#fff}
+
+/* ---- saat grubu + haber satırı ---- */
+.saat{display:flex;align-items:center;gap:12px;margin:26px 0 12px;position:sticky;top:64px;z-index:10;
+  background:var(--bg);padding:6px 0}
+.saat:first-child{margin-top:4px}
+.saat b{font-size:13px;font-weight:700;letter-spacing:.3px;color:var(--tx);background:var(--panel2);
+  border:1px solid var(--bd);padding:5px 12px;border-radius:99px;white-space:nowrap}
+.saat i{flex:1;height:1px;background:var(--bd);font-style:normal}
+.saat span{font-size:11.5px;color:var(--mu2)}
+
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
+.hab{position:relative;display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:var(--r);
+  background:var(--panel);border:1px solid var(--bd);transition:.16s;animation:in .3s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hab:hover{border-color:var(--bd2);box-shadow:var(--sh)}
+.hab.yeni{border-color:rgba(255,59,66,.45)}
+.hab.okundu{opacity:.55}
+.hab .vakit{position:absolute;top:18px;left:18px;z-index:2;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(0,0,0,.66);padding:3px 8px;border-radius:7px}
+.hab .vakit small{display:inline;font-size:10.5px;font-weight:500;color:#d1d5db;margin-left:5px}
+.hab .gorselbtn{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:9px;overflow:hidden}
+.hab .gorsel{width:100%;aspect-ratio:16/10;border-radius:9px;object-fit:cover;background:var(--panel3);display:block;transition:.2s}
+.hab .gorselbtn:hover .gorsel{transform:scale(1.03)}
+.hab.detayli{grid-column:1/-1}
+.hab .gorsel.yok{display:grid;place-items:center;font-size:24px;color:var(--mu2)}
+.hab .ic{min-width:0;display:flex;flex-direction:column;gap:7px;padding:0 4px 4px}
+.hab .hbas{order:-1}
+.hust{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mu);flex-wrap:wrap}
+.hust .kay{font-weight:600;color:var(--tx)}
+.dilrozet{font-size:10px;font-weight:700;letter-spacing:.4px;padding:2px 6px;border-radius:5px;
+  background:var(--panel3);border:1px solid var(--bd);color:var(--mu)}
+.rozet{font-size:9.5px;font-weight:800;letter-spacing:.5px;padding:2.5px 7px;border-radius:5px}
+.rozet.yeni{background:var(--live);color:#fff}
+.rozet.atilim{background:linear-gradient(135deg,#f59e0b,#f43f8e);color:#fff}
+.rozet.flas{background:var(--live);color:#fff;animation:yanip 1.6s ease-in-out infinite}
+@keyframes yanip{50%{opacity:.45}}
+
+/* flaş gelişmeler bölümü */
+.flasbolum{margin-bottom:26px;padding:15px;border-radius:var(--r);
+  background:linear-gradient(135deg,rgba(255,59,66,.10),rgba(244,63,142,.05));
+  border:1px solid rgba(255,59,66,.32)}
+.flasbolum>h3{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:800;
+  letter-spacing:.7px;color:#ff6b70;margin-bottom:13px}
+.flasbolum>h3 .dot{width:8px;height:8px}
+.flasbolum>h3 small{margin-left:auto;font-size:11px;font-weight:600;color:var(--mu);letter-spacing:0}
+.flasbolum .hab{background:var(--panel)}
+.hbas{font-size:15px;font-weight:650;line-height:1.38;letter-spacing:-.2px}
+.hab:hover .hbas{color:var(--acc)}
+.hozet{font-size:13.2px;color:var(--mu);line-height:1.62;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.hozet.acik{-webkit-line-clamp:unset}
+.halt{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:2px}
+.etiket{font-size:10.5px;font-weight:600;padding:3.5px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--bd);color:var(--mu)}
+.mini{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--mu);
+  padding:4px 9px;border-radius:8px;border:1px solid var(--bd);background:var(--panel2);transition:.15s}
+.mini:hover{color:var(--tx);border-color:var(--bd2)}
+.mini.on{color:var(--warn);border-color:rgba(245,158,11,.4)}
+.mini.cev{color:#38bdf8;border-color:rgba(56,189,248,.35)}
+.mini:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---- detay paneli ---- */
+.detay{margin-top:4px;padding:15px;border-radius:11px;background:var(--panel2);border:1px solid var(--bd)}
+.detay h5{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--mu2);text-transform:uppercase;margin-bottom:9px}
+.detay .giris{font-size:13.8px;line-height:1.65;color:var(--tx);padding:11px 13px;margin-bottom:14px;
+  border-radius:9px;background:var(--panel);border-left:3px solid var(--acc)}
+.kunye{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.kunye .k{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:9px;background:var(--panel);border:1px solid var(--bd)}
+.kunye .k small{font-size:10px;color:var(--mu2);letter-spacing:.3px;text-transform:uppercase}
+.kunye .k b{font-size:13.5px;font-weight:700;color:var(--acc)}
+.detay ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.detay li{font-size:13.4px;line-height:1.62;color:var(--tx);padding-left:16px;position:relative}
+.detay li::before{content:"";position:absolute;left:0;top:8px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.detay .frag{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:8px 13px;border-radius:9px;
+  background:rgba(255,0,0,.12);border:1px solid rgba(255,0,0,.3);color:#ff6b6b;font-size:12.5px;font-weight:600}
+.detay .yukleniyor{font-size:13px;color:var(--mu)}
+
+/* Yükleniyor iskeleti (shimmer animasyonu) ve boş durum mesajı. */
+.sk{display:grid;grid-template-columns:1fr;gap:14px;padding:14px;border-radius:var(--r);
+  background:var(--panel);border:1px solid var(--bd)}
+.sk i{display:block;border-radius:6px;background:linear-gradient(90deg,var(--panel2),var(--panel3),var(--panel2));
+  background-size:200% 100%;animation:shim 1.4s infinite;height:11px}
+@keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+.empty{text-align:center;padding:60px 20px;color:var(--mu)}
+.empty .e{font-size:44px;margin-bottom:14px;opacity:.6}
+.empty h3{font-size:17px;color:var(--tx);margin-bottom:8px}
+.empty p{font-size:13.5px;max-width:470px;margin:0 auto 18px;line-height:1.65}
+.empty code{background:var(--panel2);border:1px solid var(--bd);padding:2px 7px;border-radius:6px;font-size:12.5px}
+
+/* ---- sinema paneli ---- */
+#sinemaPanel{display:flex;flex-direction:column;gap:18px;margin-bottom:26px}
+.sp-bolum{background:var(--panel);border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.sp-bolum h3{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;margin-bottom:13px}
+.sp-bolum h3 small{margin-left:auto;font-size:11px;font-weight:600;color:var(--mu2)}
+.afisler{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px}
+.afis{display:flex;flex-direction:column;gap:6px;border-radius:10px;transition:.15s}
+.afis:hover{transform:translateY(-3px)}
+.afis img,.afis .yok{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:9px;background:var(--panel3);display:grid;place-items:center;font-size:28px}
+.afis b{font-size:12.8px;font-weight:650;line-height:1.35}
+.afis .tarih{font-size:11px;font-weight:700;color:var(--acc)}
+.afis small{font-size:10.8px;color:var(--mu2);line-height:1.4}
+.afis .yeni-rozet{font-size:9.5px;font-weight:800;color:#fff;background:var(--live);padding:2px 6px;border-radius:5px;align-self:flex-start}
+.listeler{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.liste-kart{background:var(--panel2);border:1px solid var(--bd);border-radius:11px;padding:13px}
+.liste-kart a.bas{font-size:13px;font-weight:700;line-height:1.4;display:block;margin-bottom:4px}
+.liste-kart a.bas:hover{color:var(--acc)}
+.liste-kart cite{font-style:normal;font-size:11px;color:var(--mu2);display:block;margin-bottom:9px}
+.liste-kart ol{list-style:none;display:flex;flex-direction:column;gap:5px}
+.liste-kart li{font-size:12.8px;display:flex;gap:8px}
+.liste-kart li i{font-style:normal;font-weight:800;color:var(--acc);min-width:20px;text-align:right}
+.sp-yukleniyor{font-size:13px;color:var(--mu);padding:6px 2px}
+.turbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.turbar button{padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;color:var(--mu);
+  background:var(--panel2);border:1px solid var(--bd);transition:.15s}
+.turbar button:hover{color:var(--tx);border-color:var(--bd2)}
+.turbar button.on{background:var(--acc);border-color:transparent;color:#fff}
+.turbar button[disabled]{opacity:.4;cursor:default}
+.liste-kart .tur-etiket{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.3px;
+  padding:2px 7px;border-radius:5px;background:var(--panel3);color:var(--mu);margin-bottom:7px}
+.liste-kart li a{color:var(--tx);transition:.12s}
+.liste-kart li a:hover{color:var(--acc);text-decoration:underline}
+.liste-kart .tekrar{font-size:10.8px;color:var(--mu2);margin-top:9px;cursor:help}
+
+/* ---- araştırma modu ---- */
+/* Araştırma modu stilleri: konu giriş satırı (odaklanınca vurgulu çerçeve) ve ipucu yazısı */
+.ar-giris{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.ar-giris input{flex:1;min-width:240px;padding:13px 15px;border-radius:11px;background:var(--panel2);
+  border:1px solid var(--bd);outline:none;font-size:15px}
+.ar-giris input:focus{border-color:var(--acc)}
+.ar-ipucu{font-size:12.5px;color:var(--mu2);line-height:1.6;margin-bottom:18px}
+/* Araştırma adımları kutusu: biten adım yeşil, süren adım normal renkte */
+.ar-adim{display:flex;flex-direction:column;gap:7px;padding:15px;border-radius:var(--r);
+  background:var(--panel);border:1px solid var(--bd);margin-bottom:18px;font-size:13px}
+.ar-adim div{display:flex;align-items:center;gap:9px;color:var(--mu)}
+.ar-adim div.bitti{color:var(--ok)}
+.ar-adim div.suruyor{color:var(--tx)}
+.ar-adim .im{width:16px;text-align:center}
+/* Rapor kartları (.rb): başlık, alt başlık, paragraf ve madde işaretli liste (özel yuvarlak işaret) ile kaynak alıntısı satırı */
+.rapor{display:flex;flex-direction:column;gap:18px}
+.rb{background:var(--panel);border:1px solid var(--bd);border-radius:var(--r);padding:18px}
+.rb h3{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;letter-spacing:.3px;
+  margin-bottom:13px;padding-bottom:11px;border-bottom:1px solid var(--bd)}
+.rb h3 small{margin-left:auto;font-size:11px;font-weight:600;color:var(--mu2);letter-spacing:0}
+.rb h4{font-size:13.5px;font-weight:700;margin:15px 0 6px;color:var(--tx)}
+.rb h4 a{color:inherit}
+.rb p{font-size:14.2px;line-height:1.72;color:var(--tx);margin-bottom:11px}
+.rb ul{list-style:none;display:flex;flex-direction:column;gap:10px}
+.rb li{font-size:13.8px;line-height:1.68;color:var(--tx);padding-left:17px;position:relative}
+.rb li::before{content:"";position:absolute;left:0;top:9px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.rb li cite{display:block;font-style:normal;font-size:11.5px;color:var(--mu2);margin-top:3px}
+/* Kavram ve araç çipleri: yuvarlak etiketler; araç çiplerinde mor degrade zemin */
+.kutucuk{display:flex;flex-wrap:wrap;gap:7px}
+.kutucuk span{padding:5px 11px;border-radius:99px;background:var(--panel2);border:1px solid var(--bd);
+  font-size:12.5px;color:var(--tx)}
+.kutucuk span b{color:var(--mu2);font-weight:600;font-size:11px;margin-left:5px}
+.kutucuk.arac span{border-color:rgba(109,94,252,.4);background:linear-gradient(135deg,rgba(109,94,252,.14),rgba(244,63,142,.07))}
+/* Video kartları: otomatik sütunlu ızgara, üzerine gelince hafif yukarı kalkar, açıklama 4 satırla sınırlanır */
+.vid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.vid a{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:11px;background:var(--panel2);
+  border:1px solid var(--bd);transition:.15s}
+.vid a:hover{border-color:var(--bd2);transform:translateY(-2px)}
+.vid b{font-size:13.4px;font-weight:650;line-height:1.4}
+.vid small{font-size:11.5px;color:var(--mu2)}
+.vid p{font-size:12.3px;color:var(--mu);line-height:1.55;margin:0;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+/* Bölüm listesi ve öne çıkan cümleler: zaman damgalı satırlar (sol sütun sabit genişlik) */
+.bolumlist{display:flex;flex-direction:column;gap:3px;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)}
+.bolumlist span{font-size:11.8px;color:var(--mu);display:flex;gap:8px;line-height:1.45}
+.bolumlist i{font-style:normal;color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0;min-width:38px}
+.oneCikan{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)}
+.oneCikan>small{font-size:10.5px;font-weight:700;letter-spacing:.4px;color:#38bdf8;text-transform:uppercase}
+.oneCikan span{font-size:11.8px;color:var(--mu);display:flex;gap:8px;line-height:1.55}
+.oneCikan i{font-style:normal;color:#38bdf8;font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0;min-width:38px}
+/* Kaynaklar listesi: tek satıra kısaltılan bağlantılar */
+.kaynaklar{display:flex;flex-direction:column;gap:7px}
+.kaynaklar a{font-size:12.8px;color:var(--mu);padding:7px 10px;border-radius:8px;background:var(--panel2);
+  border:1px solid var(--bd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kaynaklar a:hover{color:var(--acc)}
+/* Kayıtlı rapor düğmeleri (yuvarlak, üzerine gelince vurgulanır) */
+.ar-kayit{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.ar-kayit button{padding:7px 13px;border-radius:99px;background:var(--panel2);border:1px solid var(--bd);
+  font-size:12.5px;color:var(--mu)}
+.ar-kayit button:hover{color:var(--tx);border-color:var(--bd2)}
+
+/* Bildirim (toast) kutuları ve üstteki ilerleme çubuğu. */
+#toasts{position:fixed;bottom:22px;right:22px;display:flex;flex-direction:column;gap:9px;z-index:90}
+.toast{padding:12px 16px;border-radius:11px;background:var(--panel);border:1px solid var(--bd2);box-shadow:var(--sh);
+  font-size:13.5px;animation:tin .28s ease both;max-width:330px}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+.toast.bad{border-color:rgba(255,107,107,.5)}
+.toast.good{border-color:rgba(34,197,94,.5)}
+#bar{position:fixed;top:0;left:0;height:2.5px;background:var(--grad);z-index:99;transition:width .3s,opacity .3s;width:0;opacity:0}
+
+/* Duyarlı tasarım: 1000 px altında kenar çubuğu çekmeceye döner, 700 px altında üst çubuk iki satıra iner. */
+#mOpen{display:none}
+@media(max-width:1000px){
+  aside{position:fixed;left:0;top:0;bottom:0;width:272px;background:var(--panel);border-right:1px solid var(--bd);
+    z-index:70;padding:20px 16px;max-height:100dvh;transform:translateX(-102%);transition:.26s;box-shadow:var(--sh)}
+  aside.open{transform:none}
+  #mOpen{display:grid}
+  #backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:65}
+  .search{max-width:none}
+}
+@media(max-width:700px){
+  /* Üst çubuk iki satıra iner: ilk satır araçlar, ikinci satır arama.
+     Araçların tek satıra sığması için ölçüler küçültülür.            */
+  .top-in{padding:10px 12px;gap:7px;flex-wrap:wrap}
+  .search{order:9;flex-basis:100%;max-width:none}
+  .pill .t{display:none}
+  .pill{padding:6px 10px;font-size:11.5px}
+  .icobtn,.avatar{width:34px;height:34px;font-size:14px}
+  .logo{font-size:16px;gap:7px}
+  .wrap{padding:14px 12px 50px}
+  .liste{grid-template-columns:1fr}
+  .hbas{font-size:15.5px}
+  .mhead h2{font-size:21px}
+  #toasts{left:12px;right:12px;bottom:12px}
+  .toast{max-width:none}
+}
+</style>
+</head>
+<body>
+<!-- Üstteki ilerleme çubuğu ve bildirim kapsayıcısı. -->
+<div id="bar"></div>
+<div id="toasts"></div>
+
+<!-- ============ GİRİŞ ============ -->
+<section id="authScreen">
+  <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+  <div class="auth-card">
+    <div class="brand"><span class="dot"></span><h1>NABIZ</h1></div>
+    <p class="sub">Global canlı haber merkezi · 58 kaynak · anlık çeviri</p>
+    <div class="tabs">
+      <button id="tabLogin" class="on">Giriş Yap</button>
+      <button id="tabReg">Kayıt Ol</button>
+    </div>
+    <form id="authForm" autocomplete="off">
+      <div class="field"><label>Kullanıcı adı</label>
+        <input id="fUser" type="text" placeholder="ör. ahmet" maxlength="24" required></div>
+      <div class="field" id="wrapMail" style="display:none"><label>E-posta</label>
+        <input id="fMail" type="email" placeholder="ornek@mail.com" maxlength="60"></div>
+      <div class="field"><label>Parola</label>
+        <input id="fPass" type="password" placeholder="En az 4 karakter" minlength="4" required></div>
+      <div class="err" id="authErr"></div>
+      <button class="btn primary wide" id="authBtn" type="submit">Giriş Yap</button>
+    </form>
+    <div class="note">
+      <b>Not:</b> Bu demo sunucusuz bir giriş katmanı kullanır. Hesap bilgileri yalnızca bu tarayıcının
+      <code>localStorage</code> alanında tutulur (parola SHA-256 özeti). Gerçek kimlik doğrulama değildir —
+      başka yerde kullandığınız bir parolayı girmeyin.
+    </div>
+  </div>
+</section>
+
+<!-- ============ İLGİ ALANLARI ============ -->
+<section id="onbScreen" class="hidden">
+  <div class="onb-head">
+    <h2>Neleri takip edelim?</h2>
+    <p>Seçtiğin başlıklar için dünya genelindeki kaynaklardan canlı haber çekilir.</p>
+  </div>
+  <div class="chips" id="chipBox"></div>
+  <div class="sec" style="margin-top:26px">
+    <h4>Kendi konunu ekle</h4>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <input id="customTopic" placeholder="ör. Tesla batarya, katlanabilir ekran, SpaceX..."
+        style="flex:1;min-width:220px;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--bd);outline:none">
+      <button class="btn" id="addTopic">+ Ekle</button>
+    </div>
+  </div>
+  <div class="onb-bar">
+    <span style="color:var(--mu);font-size:13.5px"><b id="selCount">0</b> başlık seçildi</span>
+    <button class="btn primary" id="onbDone">Haberleri Getir →</button>
+  </div>
+</section>
+
+<!-- ============ UYGULAMA ============ -->
+<section id="appScreen" class="hidden">
+  <header class="top">
+    <div class="top-in">
+      <button class="icobtn" id="mOpen" title="Menü">☰</button>
+      <div class="logo"><span class="dot"></span><span class="t">NABIZ</span></div>
+      <div class="search">
+        <span class="mag">⌕</span>
+        <input id="qBox" placeholder="Ara… Enter ile tüm dünyada araştır">
+      </div>
+      <div class="spacer"></div>
+      <button class="icobtn" id="cevirHepsi" title="Tümünü Türkçeye çevir">🌐</button>
+      <button class="pill" id="livePill" title="Canlı akışı aç/kapat">
+        <span class="dot"></span><span class="t">CANLI</span> <span id="cdown">--</span>
+      </button>
+      <button class="icobtn" id="refreshBtn" title="Şimdi yenile (R)">⟳</button>
+      <div class="avatar" id="avatar">?</div>
+    </div>
+    <div class="ticker hidden" id="ticker">
+      <div class="tag2">⚡ SON DAKİKA</div>
+      <div class="win"><div class="track" id="tickTrack"></div></div>
+    </div>
+  </header>
+
+  <!-- Sol kenar çubuğu: zaman aralığı, başlık listesi ve ayarlar (değerli haber filtresi, otomatik Türkçe, yenileme süresi, okunanları gizle). -->
+  <div class="wrap">
+    <aside id="side">
+      <div class="sec">
+        <h4>Zaman aralığı</h4>
+        <div class="ranges" id="rangeBox"></div>
+      </div>
+      <div class="sec">
+        <h4>Başlıklar</h4>
+        <div class="nav" id="navBox"></div>
+      </div>
+      <div class="sec">
+        <h4>Ayarlar</h4>
+        <div class="row"><span>Değerli haber filtresi</span><button class="sw on" id="swOdak"></button></div>
+        <div class="hint">Rutin toplantı, tören ve dedikodu haberlerini eler; ürün, lansman ve atılım haberlerini öne alır.</div>
+        <div class="row"><span>Otomatik Türkçe</span><button class="sw" id="swOtoCev"></button></div>
+        <div class="hint">Yabancı dildeki haberleri geldiği anda çevirir.</div>
+        <div class="row"><span>Canlı yenileme</span><select id="intSel">
+          <option value="30">30 sn</option><option value="60" selected>1 dk</option>
+          <option value="180">3 dk</option><option value="600">10 dk</option><option value="0">Kapalı</option>
+        </select></div>
+        <div class="row"><span>Okunanları gizle</span><button class="sw" id="swRead"></button></div>
+        <button class="btn wide ghost" id="editCats" style="margin-top:10px">⚙ Başlıkları düzenle</button>
+      </div>
+    </aside>
+
+    <!-- Ana içerik: başlık, dil çubuğu, sinema paneli, haber akışı ve araştırma modu bölümü. -->
+    <main>
+      <div class="mhead">
+        <div>
+          <h2 id="mTitle">Akış</h2>
+          <div class="meta" id="mMeta">Yükleniyor…</div>
+        </div>
+      </div>
+      <div class="dilbar" id="dilBar"></div>
+      <div id="sinemaPanel" class="hidden"></div>
+      <div id="feed"></div>
+
+      <!-- araştırma modu -->
+      <section id="arastirma" class="hidden">
+        <div class="ar-giris">
+          <input id="arKonu" placeholder="Bir konu yaz: görüntü işleme, katı hal batarya, RAG mimarisi…">
+          <button class="btn primary" id="arBasla">🔬 Araştır</button>
+        </div>
+        <p class="ar-ipucu">
+          Konuyu Wikipedia (Türkçe + İngilizce, ilgili maddeler dahil), Bing ve Google haber aramaları ile
+          YouTube üzerinde tarar; bulduğu metinlerden tanım, kavramlar, araçlar, nasıl yapıldığı ve
+          kullanım örneklerini çıkarır. Kapsamlı tarama 1–2 dakika sürebilir.
+        </p>
+        <div class="ar-kayit" id="arKayitlar"></div>
+        <div class="ar-adim hidden" id="arAdim"></div>
+        <div class="rapor" id="arRapor"></div>
+      </section>
+    </main>
+  </div>
+</section>
+
+<!-- Betik dosyaları: önce mantık katmanı, sonra araştırma ve sinema modülleri; ardından sayfanın kendi betiği. -->
+<script src="nabiz-mantik.js"></script>
+<script src="nabiz-arastirma.js"></script>
+<script src="nabiz-sinema.js"></script>
+<script>
+/* ==================== YARDIMCILAR ==================== */
+const $  = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const LS = {
+  get(k,d){ try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d} },
+  set(k,v){ try{localStorage.setItem(k,JSON.stringify(v))}catch(e){} },
+  del(k){ try{localStorage.removeItem(k)}catch(e){} }
+};
+// Metindeki HTML özel karakterlerini kaçırır (XSS'e karşı).
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Ekranın köşesinde kısa süreli bildirim gösterir.
+function toast(msg,kind=""){
+  const el=document.createElement("div"); el.className="toast "+kind; el.textContent=msg;
+  $("#toasts").appendChild(el);
+  setTimeout(()=>{el.style.opacity=0;setTimeout(()=>el.remove(),300)},3600);
+}
+// Üstteki ilerleme çubuğunu yüzde değerine göre ayarlar; 100'de kısa süre sonra gizler.
+function progress(p){ const b=$("#bar"); if(p<=0){b.style.opacity=0;b.style.width="0";return;}
+  b.style.opacity=1; b.style.width=p+"%"; if(p>=100) setTimeout(()=>progress(0),350); }
+// Parolayı SHA-256 ile özetler; tarayıcı desteklemiyorsa basit yedek karma kullanır.
+async function hash(s){
+  try{
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+  }catch(e){ let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))>>>0; return "fb"+h.toString(16); }
+}
+const iki = n => String(n).padStart(2,"0");
+// Tarihi "az önce / 5 dk önce / dün" gibi göreli Türkçe metne çevirir.
+function agoTR(d){
+  const s=Math.max(0,(Date.now()-d.getTime())/1000);
+  if(s<60) return "az önce";
+  if(s<3600) return Math.floor(s/60)+" dk önce";
+  if(s<86400) return Math.floor(s/3600)+" sa önce";
+  const g=Math.floor(s/86400);
+  return g===1?"dün":g<30?g+" gün önce":g<365?Math.floor(g/30)+" ay önce":Math.floor(g/365)+" yıl önce";
+}
+// Ay adları ve saat grubu başlığı üretimi ("Bugün 14:00" / "Dün 09:00" / "18 Eylül · 11:00").
+const AYLAR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+/** Saat grubu başlığı: "Bugün 14:00" / "Dün 09:00" / "18 Eylül · 11:00" */
+function saatBasligi(d){
+  const b=new Date(); b.setHours(0,0,0,0);
+  const g=new Date(d); g.setHours(0,0,0,0);
+  const fark=Math.round((b-g)/86400000);
+  const saat=iki(d.getHours())+":00";
+  if(fark===0) return "Bugün "+saat;
+  if(fark===1) return "Dün "+saat;
+  return d.getDate()+" "+AYLAR[d.getMonth()]+" · "+saat;
+}
+// Dil kodlarının Türkçe adları ve kısa rozet karşılıkları.
+const DILLER={tr:"TÜRKÇE",en:"İNGİLİZCE",de:"ALMANCA",fr:"FRANSIZCA",es:"İSPANYOLCA",
+              it:"İTALYANCA",ja:"JAPONCA",ar:"ARAPÇA"};
+const DILKISA={tr:"TR",en:"EN",de:"DE",fr:"FR",es:"ES",it:"IT",ja:"JA",ar:"AR"};
+
+/* ==================== KATEGORİLER ==================== */
+const CATS = {
+  sondakika:{ic:"🚨",nm:"Son Dakika"}, gundem:{ic:"🇹🇷",nm:"Türkiye"}, dunya:{ic:"🌍",nm:"Dünya"},
+  teknoloji:{ic:"💻",nm:"Teknoloji"},  yapayzeka:{ic:"🤖",nm:"Yapay Zeka"}, ekonomi:{ic:"📈",nm:"Ekonomi"},
+  kripto:{ic:"₿",nm:"Kripto"},         spor:{ic:"🏆",nm:"Spor"},           futbol:{ic:"⚽",nm:"Futbol"},
+  basketbol:{ic:"🏀",nm:"Basketbol"},  otomobil:{ic:"🚗",nm:"Otomobil"},    bilim:{ic:"🔭",nm:"Bilim & Uzay"},
+  saglik:{ic:"🩺",nm:"Sağlık"},        oyun:{ic:"🎮",nm:"Oyun"},            sinema:{ic:"🎬",nm:"Sinema & Dizi"},
+  magazin:{ic:"✨",nm:"Magazin"},         indirim:{ic:"🏷️",nm:"İndirimler"}
+};
+const RANGES = [
+  {id:"1h", nm:"Son Dakika", sub:"Son 1 saat"},
+  {id:"1d", nm:"Günlük",     sub:"Son 24 saat"},
+  {id:"7d", nm:"Haftalık",   sub:"Son 7 gün"},
+  {id:"30d",nm:"Aylık",      sub:"Son 30 gün"},
+  {id:"1y", nm:"Yıllık",     sub:"Son 1 yıl"}
+];
+
+/* ==================== DURUM ==================== */
+const S = {
+  goster:30, gosterImza:"",
+  user:null, cats:[], custom:[],
+  active:"all", range:"1d", interval:60,
+  q:"", dil:"hepsi", items:[],
+  saved:{}, read:{}, seen:{},
+  ceviri:{},      // id -> {b:başlık, o:özet} · yenilemeden yenilemeye taşınır
+  detaylar:{},    // id -> {detay, acik} · oturum boyunca bellekte
+  odak:true, otoCev:true, hideRead:false, live:true,
+  loading:false, lastFetch:0, tick:null, counter:0, sunucu:null
+};
+// Kategori kimliğinden simge/ad bulur (özel konular için 🔖); kullanıcıya özel localStorage anahtarı üretir.
+const catInfo = id => CATS[id] || (S.custom.find(c=>c.id===id) ? {ic:"🔖",nm:S.custom.find(c=>c.id===id).nm} : {ic:"📰",nm:id});
+const userKey = k => "hm_"+k+"_"+(S.user||"x");
+/* ---- Cihazlar arasi eslesme: hesap + profil sunucuda (D1) tutulur ---- */
+const ukey = (u, k) => "hm_" + k + "_" + u;
+let profilKirli = false, profilZaman = null;
+// Sunucunun hesap uç noktasına (giriş, kayıt, kaydet, çek) istek gönderir; durum kodu, yanıt ve sunucunun hesabı destekleyip desteklemediğini döndürür.
+async function hesapIstegi(islem, ekstra) {
+  const r = await fetch("api/hesap", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+    body: JSON.stringify({ islem, u: S.user || ekstra.u, h: S.h || ekstra.h, ...ekstra }) });
+  let j = null; try { j = await r.json(); } catch (e) { /* govde yok */ }
+  return { durum: r.status, j, servis: !!(j && j.s) };
+}
+// Profil paketi: ayarlar ile son 300 kayıtlı ve son 2000 okunan haber JSON'a çevrilir.
+function profilPaketi(u) {
+  const son = (o, n) => Object.fromEntries(Object.entries(o || {}).slice(-n));
+  return JSON.stringify({ prefs: LS.get(ukey(u, "prefs"), null), saved: son(LS.get(ukey(u, "saved"), {}), 300), read: son(LS.get(ukey(u, "read"), {}), 2000) });
+}
+// Sunucudan gelen profili yerel depoya yazar; bozuksa false döner.
+function profilUygula(u, veri, g) {
+  try {
+    const p = JSON.parse(veri || "{}");
+    if (p.prefs) LS.set(ukey(u, "prefs"), p.prefs);
+    LS.set(ukey(u, "saved"), p.saved || {}); LS.set(ukey(u, "read"), p.read || {});
+  } catch (e) { return false; }
+  LS.set("hm_profilg_" + u, g || 0); return true;
+}
+// Profil değişti işareti koyar; 45 sn sonra sunucuya gönderilir (art arda yazmaları toplar).
+function profilIsaretle() {
+  profilKirli = true; clearTimeout(profilZaman); profilZaman = setTimeout(profilGonder, 45000);
+}
+// Değişmiş profili sunucuya kaydeder; sunucuya ulaşılamazsa bir sonraki sefer için tekrar işaretler.
+async function profilGonder() {
+  if (!S.user || !S.h || !profilKirli) return;
+  profilKirli = false; const g = Date.now();
+  try {
+    const r = await hesapIstegi("kaydet", { veri: profilPaketi(S.user), g });
+    if (r.servis && r.j.ok) LS.set("hm_profilg_" + S.user, g); else if (!r.servis) profilKirli = true;
+  } catch (e) { profilKirli = true; }
+}
+/** Acik oturumda: baska cihazda daha yeni bir profil varsa uygular ve sayfayi bir kez yeniler. */
+async function profilCek() {
+  if (!S.user || !S.h) return;
+  try {
+    const r = await hesapIstegi("cek", {});
+    if (r.servis && r.j.ok && r.j.veri && r.j.g > (LS.get("hm_profilg_" + S.user, 0) || 0)) {
+      if (profilUygula(S.user, r.j.veri, r.j.g)) location.reload();
+    }
+  } catch (e) { /* cevrimdisi: yerel veriyle devam */ }
+}
+// LS.set sarmalanır: ayar/kaydedilen/okunan verisi yazıldığında profil otomatik olarak sunucuya gönderilmek üzere işaretlenir.
+const _lsSet = LS.set;
+LS.set = function (k, v) {
+  _lsSet.call(LS, k, v);
+  if (S.user && S.h && /^hm_(prefs|saved|read)_/.test(k) && k.endsWith("_" + S.user)) profilIsaretle();
+};
+// Sekme arka plana geçince bekleyen profil hemen gönderilir.
+document.addEventListener("visibilitychange", () => { if (document.hidden) profilGonder(); });
+// Kullanıcı tercihlerini (başlıklar, aralık, yenileme, filtreler, tema) yerel depoya kaydeder.
+function savePrefs(){
+  LS.set(userKey("prefs"),{cats:S.cats,custom:S.custom,range:S.range,interval:S.interval,
+    odak:S.odak,otoCev:S.otoCev,hideRead:S.hideRead,theme:document.documentElement.dataset.theme,indirimEklendi:true});
+}
+
+/* ==================== VERİ KATMANI ====================
+   Sunucu yalnızca kimlik doğrulamalı bir vekildir (/api/akis, /api/sayfa,
+   /api/ceviri). Ayrıştırma, filtreleme, künye çıkarımı ve özetleme burada,
+   tarayıcıda yapılır — Cloudflare Workers ücretsiz planının 10 ms CPU
+   sınırına takılmamak için.                                                  */
+// Akış önbelleği: adres -> {zaman, haberler}; 170 sn geçerli.
+const akisOnbellek = new Map();          // url -> {t, haberler}
+const AKIS_TTL = 170000;                 // 170 sn
+
+// Vekil sunucunun ayakta olup olmadığını sağlık uç noktasından bir kez kontrol eder (4 sn zaman aşımı) ve sonucu saklar.
+async function sunucuVar(){
+  if(S.sunucu!==null) return S.sunucu;
+  try{
+    const c=new AbortController(); const t=setTimeout(()=>c.abort(),4000);
+    const r=await fetch("api/saglik",{signal:c.signal}); clearTimeout(t);
+    S.sunucu = r.ok && (await r.json()).ok===true;
+  }catch(e){ S.sunucu=false; }
+  return S.sunucu;
+}
+// Vekil üzerinden metin çeker; 401'de sayfayı yeniler, hata durumunda anlamlı bir hata fırlatır, zaman aşımı sn parametresiyle.
+async function metinGetir(yol, hedef, sn=20000){
+  const c=new AbortController(); const t=setTimeout(()=>c.abort(),sn);
+  try{
+    const r=await fetch(yol+"?u="+encodeURIComponent(hedef),{signal:c.signal});
+    if(r.status===401){ location.reload(); throw new Error("oturum sona erdi"); }
+    if(!r.ok){
+      let msg="kaynak "+r.status+" döndü";
+      try{ msg=(await r.json()).error||msg; }catch(e){}
+      throw new Error(msg);
+    }
+    return await r.text();
+  } finally{ clearTimeout(t); }
+}
+/** Tek bir RSS kaynağını çeker ve ayrıştırır (istemci önbellekli). */
+async function kaynakGetir(kaynak){
+  const hit=akisOnbellek.get(kaynak.url);
+  if(hit && Date.now()-hit.t<AKIS_TTL) return hit.haberler;
+  try{
+    const xml=await metinGetir("api/akis", kaynak.url);
+    const haberler=NABIZ.ayristir(xml, kaynak);
+    akisOnbellek.set(kaynak.url,{t:Date.now(),haberler});
+    return haberler;
+  }catch(e){
+    console.warn("akış:",kaynak.ad,e.message);
+    return hit?hit.haberler:[];   // bayat veri hiç yoktan iyidir
+  }
+}
+// Verilen işleri en çok n tanesi aynı anda çalışacak şekilde havuzda yürütür; hata veren iş boş liste döndürür.
+async function havuz(isler, n=6){
+  const cikti=[]; let i=0;
+  const calis=async()=>{ while(i<isler.length){ const k=i++; try{cikti[k]=await isler[k]()}catch(e){cikti[k]=[]} } };
+  await Promise.all(Array.from({length:Math.min(n,isler.length)},calis));
+  return cikti;
+}
+/** Google News takviyesi: özet taşımaz ama kapsamı genişletir. */
+async function googleTakviye(sorgu, dil){
+  try{
+    const xml=await metinGetir("api/akis", NABIZ.googleAkisUrl(sorgu,S.range,dil), 25000);
+    return NABIZ.googleAyristir(xml,dil);
+  }catch(e){ console.warn("google:",e.message); return []; }
+}
+/** Bing Haber: az sonuç ama gerçek özetli; tekilleştirmede özetleri besler. */
+async function bingTakviye(sorgu, pazar){
+  try{
+    const xml=await metinGetir("api/akis", NABIZ.bingAkisUrl(sorgu,pazar), 25000);
+    return NABIZ.bingAyristir(xml,pazar);
+  }catch(e){ console.warn("bing:",e.message); return []; }
+}
+/** Worker'ın KV arşivi: arka plan görevi taradı, ayrıştırdı ve çevirdi; burada hazır gelir.
+ *  Yerelde (arşiv yok) sessizce boş döner. */
+let arsivOnbellek=null;
+async function arsivGetir(){
+  if(arsivOnbellek && Date.now()-arsivOnbellek.t<120000) return arsivOnbellek.haberler;
+  try{
+    const r=await fetch("api/arsiv");
+    const j=r.ok?await r.json():{};
+    arsivOnbellek={t:Date.now(), haberler:j.haberler||[], guncelleme:j.guncelleme||0, fiyatlar:j.fiyatlar||{}};
+  }catch(e){ arsivOnbellek={t:Date.now(), haberler:[], guncelleme:0}; }
+  return arsivOnbellek.haberler;
+}
+/** Arşiv son 3 saatte güncellendiyse canlı taramaya gerek yok (arka plan görevi sürekli tarıyor). */
+const arsivTaze=()=>!!arsivOnbellek && arsivOnbellek.haberler.length>0 && Date.now()-arsivOnbellek.guncelleme<180*60000;
+/* ---- İndirimler: forum ilk mesajından eski fiyat + fiyat geçmişi ----
+   Forumlar bulut sunucu IP'lerini engelliyor; bu işi kullanıcının tarayıcısı Worker üzerinden yapar. */
+const FORUM_RE=/technopat\.net\/sosyal\/konu|forum\.shiftdelete\.net/;
+let indirimIlk=LS.get("hm_indirimilk",{});
+let fiyatGecmisiYerel=LS.get("hm_fiyatgecmisi",{});
+// Son 3 günün forum indirim haberlerinden en yeni 30 tanesinin ilk mesajını çeker, metinden fiyat ve indirim bilgisi çıkarır; ilk mesajlar yerel depoda önbelleklenir (en çok ~400).
+async function indirimZenginlestir(liste){
+  const adaylar=liste.filter(h=>FORUM_RE.test(h.link) && h.oran===undefined && Date.now()-Date.parse(h.tarih)<3*864e5)
+    .sort((a,b)=>Date.parse(b.tarih)-Date.parse(a.tarih)).slice(0,30);
+  await havuz(adaylar.map(h=>async()=>{
+    let ilk=indirimIlk[h.id];
+    if(ilk===undefined){
+      try{
+        const html=await metinGetir("api/sayfa",h.link,20000);
+        const i=html.indexOf('bbWrapper">');
+        ilk=i<0?"":NABIZ.temizle(html.slice(i+11,i+6000)).replace(/\{\s*"lightbox_close"[\s\S]*$/,"").trim().slice(0,600);
+        indirimIlk[h.id]=ilk;
+      }catch(e){ ilk=""; }
+    }
+    if(ilk && !h.ozet) h.ozet=ilk;
+    const b=NABIZ.indirimBilgi(h.baslik,(h.ozet||"")+" "+ilk);
+    if(b) Object.assign(h,b);
+  }),4);
+  const idler=Object.keys(indirimIlk);
+  if(idler.length>400) idler.slice(0,150).forEach(k=>delete indirimIlk[k]);
+  LS.set("hm_indirimilk",indirimIlk);
+}
+/** Eski fiyat yazıda yoksa: aynı ürünün daha önce görülen en yüksek fiyatından hesapla. */
+function fiyatGecmisiUygula(liste){
+  const arsivF=(arsivOnbellek&&arsivOnbellek.fiyatlar)||{};
+  const sinir=Date.now()-180*864e5;
+  for(const h of liste){
+    if(!h.fiyat) continue;
+    const anahtar=NABIZ.urunAnahtari(h.baslik);
+    if(anahtar.length<8) continue;
+    const gecmis=(arsivF[anahtar]||[]).concat(fiyatGecmisiYerel[anahtar]||[]).filter(g=>g[2]!==h.id&&g[0]>=sinir);
+    const onceki=Math.max(0,...gecmis.map(g=>g[1]));
+    if(!h.eski && onceki>=h.fiyat*1.10){
+      h.eski=onceki; h.oran=Math.round((1-h.fiyat/onceki)*100); h.dogrulama="gecmis";
+    }
+    const yerel=(fiyatGecmisiYerel[anahtar]||[]).filter(g=>g[2]!==h.id&&g[0]>=sinir);
+    yerel.push([Date.parse(h.tarih),h.fiyat,h.id]);
+    fiyatGecmisiYerel[anahtar]=yerel.slice(-12);
+  }
+  const anahtarlar=Object.keys(fiyatGecmisiYerel);
+  if(anahtarlar.length>1500) anahtarlar.slice(0,500).forEach(k=>delete fiyatGecmisiYerel[k]);
+  LS.set("hm_fiyatgecmisi",fiyatGecmisiYerel);
+}
+/** Bir kategori (veya serbest arama) için haberleri toplar.
+ *  Serbest aramada 84 kaynağın yanı sıra Google News (tr+en) HER ZAMAN taranır —
+ *  kullanıcı "internette ara" dediğinde kapsamın kendi kaynak listemizle
+ *  sınırlı kalmaması için. */
+async function apiHaber(kat, arama){
+  await arsivGetir();
+  const hazir = !arama && kat!=="indirim" && arsivTaze();      // arka plan görevi güncel: canlı tarama yok, anında yanıt
+  const kaynaklar = arama ? NABIZ.KAYNAKLAR : NABIZ.kategoriKaynaklari(kat);
+  const yerelIs = hazir ? Promise.resolve([]) : havuz(kaynaklar.map(k=>()=>kaynakGetir(k)), 6);
+  const agIs = arama
+    ? Promise.all([googleTakviye(arama,"tr"), googleTakviye(arama,"en"),
+                   bingTakviye(arama,"tr"), bingTakviye(arama,"en")]).then(r=>r.flat())
+    : Promise.resolve([]);
+
+  const [parcalar, agSonuc, arsiv] = await Promise.all([yerelIs, agIs, arsivGetir()]);
+  const cfg0=NABIZ.KATEGORILER[kat];
+  const arsivUygun=arsiv.filter(h=>arama||!cfg0||(h.kat||[]).some(x=>cfg0.havuz.includes(x)));
+  let hepsi = [].concat(...parcalar, agSonuc, arsivUygun);
+  // İndirim kategorisinde kopyalar silinir, fiyat bilgisi çıkarılır, forum mesajlarıyla zenginleştirilir ve fiyat geçmişi uygulanır.
+  if(kat==="indirim"){
+    hepsi=hepsi.filter((h,i,d)=>d.findIndex(x=>x.id===h.id)===i);   // arşiv + canlı kopyaları
+    hepsi.forEach(h=>{ if(h.fiyat===undefined && h.oran===undefined){ const b=NABIZ.indirimBilgi(h.baslik,h.ozet); if(b) Object.assign(h,b); } });
+    await indirimZenginlestir(hepsi);
+    fiyatGecmisiUygula(hepsi);
+  }
+  let sonuc = NABIZ.suz(hepsi, {kat, when:S.range, arama, odak:S.odak});
+
+  // Kategori görünümünde sonuç zayıfsa Google News ile takviye et.
+  if(!arama && !hazir && sonuc.length < 18){
+    const cfg=NABIZ.KATEGORILER[kat];
+    const sorgu = cfg?cfg.gq:kat;
+    const ek=(await Promise.all([googleTakviye(sorgu,"tr"), googleTakviye(sorgu,"en")])).flat();
+    sonuc = NABIZ.suz(hepsi.concat(ek), {kat, when:S.range, arama, odak:S.odak});
+  }
+  return sonuc;
+}
+/** Chrome'un yerleşik, cihaz içi çeviri motoru (Translator API): ücretsiz, kotasız.
+ *  Dil paketi ilk kullanımda iner; desteklenmiyorsa sunucu yoluna düşülür. */
+const trCeviriciler=new Map();
+let tarayiciCeviriKapali=false;
+async function tarayiciCeviri(metinler, kaynak, hedef){
+  if(tarayiciCeviriKapali || !("Translator" in self) || !/^[a-z]{2}$/.test(kaynak||"")) throw new Error("tarayıcı çevirisi yok");
+  const anahtar=kaynak+">"+hedef;
+  let t=trCeviriciler.get(anahtar);
+  if(!t){
+    const durum=await self.Translator.availability({sourceLanguage:kaynak, targetLanguage:hedef});
+    if(durum==="unavailable") throw new Error("dil çifti desteklenmiyor");
+    t=await self.Translator.create({sourceLanguage:kaynak, targetLanguage:hedef});
+    trCeviriciler.set(anahtar,t);
+  }
+  const cikti=[];
+  for(const m of metinler) cikti.push(await t.translate(m));
+  return cikti;
+}
+/** Kaynak dil verilmesi şart: yedek servis "auto" kabul etmiyor. */
+async function apiCeviri(metinler, kaynak, hedef){
+  try{ return await tarayiciCeviri(metinler, kaynak, hedef||"tr"); }
+  catch(e){ if(/NotAllowed|indirilemedi|unavailable/i.test(e.name+e.message)) tarayiciCeviriKapali=true; }
+  const r=await fetch("api/ceviri",{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({metinler, kaynak: kaynak||"auto", hedef: hedef||"tr"})
+  });
+  if(r.status===401){ location.reload(); throw new Error("oturum sona erdi"); }
+  const j=await r.json();
+  if(!r.ok) throw new Error(j.error||"çeviri başarısız");
+  return j.ceviriler;
+}
+/** Haberin kaynak sayfasını çeker, künye + öz çıkarır. */
+async function apiDetay(url){
+  const html=await metinGetir("api/sayfa", url, 30000);
+  return NABIZ.detayCikar(html.slice(0,900000), url);
+}
+
+/* ==================== KİMLİK ==================== */
+let authMode="login";
+// Giriş/Kayıt sekmesini değiştirir (e-posta alanı yalnız kayıtta görünür).
+function setAuthMode(m){
+  authMode=m;
+  $("#tabLogin").classList.toggle("on",m==="login");
+  $("#tabReg").classList.toggle("on",m==="reg");
+  $("#wrapMail").style.display = m==="reg"?"flex":"none";
+  $("#authBtn").textContent = m==="reg"?"Hesap Oluştur":"Giriş Yap";
+  $("#authErr").textContent="";
+}
+$("#tabLogin").onclick=()=>setAuthMode("login");
+$("#tabReg").onclick=()=>setAuthMode("reg");
+// Form gönderilince: kullanıcı adı ve parola denetlenir, parola özetlenir, sunucuya giriş/kayıt isteği atılır; sonuca göre oturum açılır ya da hata gösterilir.
+$("#authForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const u=$("#fUser").value.trim().toLowerCase(), p=$("#fPass").value, m=$("#fMail").value.trim();
+  const err=$("#authErr");
+  if(u.length<3) return err.textContent="Kullanıcı adı en az 3 karakter olmalı.";
+  if(p.length<4) return err.textContent="Parola en az 4 karakter olmalı.";
+  const users=LS.get("hm_users",{}), h=await hash(p+"::nabiz");
+  const oturumAc=(mesaj)=>{
+    users[u]={...(users[u]||{}),h,mail:m||(users[u]&&users[u].mail)||"",created:(users[u]&&users[u].created)||Date.now()};
+    LS.set("hm_users",users); LS.set("hm_session",u); LS.set("hm_h",h); S.h=h;
+    if(mesaj) toast(mesaj,"good");
+    startSession(u);
+  };
+  let sr=null;
+  try{ sr=await hesapIstegi(authMode==="reg"?"kayit":"giris",{u,h,mail:m,g:Date.now(),veri:authMode==="reg"?profilPaketi(u):undefined}); }catch(e){ sr=null; }
+  const sunucuda=!!(sr&&sr.servis);     // false: sunucu hesap desteklemiyor (yerel gelistirme) -> yalnizca bu cihaz
+  if(authMode==="reg"){
+    if(sunucuda ? sr.durum===409 : users[u]) return err.textContent="Bu kullanıcı adı zaten alınmış.";
+    if(sunucuda && !sr.j.ok) return err.textContent=sr.j.error||"Hesap oluşturulamadı.";
+    oturumAc("Hesap oluşturuldu, hoş geldin!");
+  }else if(sunucuda){
+    if(sr.durum===401) return err.textContent="Parola hatalı.";
+    if(sr.durum===404){
+      // Bu cihazda daha once acilmis hesap: sunucuya tasi, boylece diger cihazlarda da acilir.
+      if(users[u] && users[u].h===h){
+        const k=await hesapIstegi("kayit",{u,h,mail:users[u].mail||"",g:Date.now(),veri:profilPaketi(u)}).catch(()=>null);
+        if(k&&k.servis&&k.j.ok){ oturumAc("Hesabın sunucuya taşındı: artık diğer cihazlarda da açılır."); return; }
+      }
+      return err.textContent="Böyle bir kullanıcı yok. Önce kayıt ol.";
+    }
+    if(!sr.j.ok) return err.textContent=sr.j.error||"Giriş yapılamadı.";
+    if(sr.j.veri) profilUygula(u,sr.j.veri,sr.j.g);
+    oturumAc();
+  }else{
+    if(!users[u]) return err.textContent="Böyle bir kullanıcı yok. Önce kayıt ol.";
+    if(users[u].h!==h) return err.textContent="Parola hatalı.";
+    LS.set("hm_session",u); LS.set("hm_h",h); S.h=h; startSession(u);
+  }
+});
+// Oturumu başlatır: kullanıcının kayıtlı tercihlerini ve okundu/kaydedilen/çeviri verilerini yükler; tercih yoksa ilgi alanı ekranını, varsa uygulamayı açar.
+function startSession(u){
+  S.user=u;
+  const pr=LS.get(userKey("prefs"),null);
+  S.saved=LS.get(userKey("saved"),{}); S.read=LS.get(userKey("read"),{}); S.seen=LS.get(userKey("seen"),{});
+  S.ceviri=LS.get(userKey("ceviri"),{});
+  if(pr){
+    S.cats=pr.cats||[]; S.custom=pr.custom||[]; S.range=pr.range||"1d";
+    S.interval=pr.interval!=null?pr.interval:60;
+    S.odak=pr.odak!==false; S.otoCev=pr.otoCev!==false; S.hideRead=!!pr.hideRead;
+    if(pr.theme) document.documentElement.dataset.theme=pr.theme;
+    // Sonradan eklenen İndirimler sekmesi mevcut kullanıcılarda da bir kez görünsün.
+    if(S.cats.length && !pr.indirimEklendi){ if(!S.cats.includes("indirim")) S.cats.push("indirim"); pr.indirimEklendi=true; savePrefs(); }
+  }
+  $("#authScreen").classList.add("hidden");
+  if(!pr || !S.cats.length) openOnboard(); else openApp();
+}
+// Çıkış: oturum kaydı silinir, zamanlayıcı durur, sayfa yenilenir.
+const logout = ()=>{ LS.del("hm_session"); stopTimer(); location.reload(); };
+
+/* ==================== İLGİ ALANLARI ==================== */
+// İlgi alanı ekranını açar.
+function openOnboard(){
+  $("#appScreen").classList.add("hidden");
+  $("#onbScreen").classList.remove("hidden");
+  renderChips();
+}
+// Hazır ve özel başlıkları seçilebilir kutucuklar olarak çizer; tıklamak seçimi aç/kapatır.
+function renderChips(){
+  const box=$("#chipBox"); box.innerHTML="";
+  Object.keys(CATS).map(id=>({id,...CATS[id]}))
+    .concat(S.custom.map(c=>({id:c.id,ic:"🔖",nm:c.nm})))
+    .forEach(c=>{
+      const b=document.createElement("button");
+      b.className="chip"+(S.cats.includes(c.id)?" on":"");
+      b.innerHTML='<span class="ic">'+c.ic+'</span><span class="nm">'+esc(c.nm)+'</span>';
+      b.onclick=()=>{
+        const i=S.cats.indexOf(c.id);
+        if(i<0) S.cats.push(c.id); else S.cats.splice(i,1);
+        b.classList.toggle("on"); $("#selCount").textContent=S.cats.length;
+      };
+      box.appendChild(b);
+    });
+  $("#selCount").textContent=S.cats.length;
+}
+// Kullanıcının yazdığı özel konuyu başlık olarak ekler (aynı konu varsa uyarır).
+$("#addTopic").onclick=()=>{
+  const v=$("#customTopic").value.trim();
+  if(v.length<2) return toast("Konu adı çok kısa.","bad");
+  const id="c_"+v.toLowerCase().replace(/[^a-z0-9ğüşıöç]+/gi,"_").slice(0,26);
+  if(S.custom.some(c=>c.id===id)||CATS[id]) return toast("Bu konu zaten var.","bad");
+  S.custom.push({id,nm:v,q:v}); S.cats.push(id);
+  $("#customTopic").value=""; renderChips(); toast('"'+v+'" eklendi.',"good");
+};
+$("#customTopic").addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();$("#addTopic").click();} });
+// "Haberleri Getir": en az bir başlık seçilmişse tercihleri kaydeder ve uygulamayı açar.
+$("#onbDone").onclick=()=>{
+  if(!S.cats.length) return toast("En az bir başlık seç.","bad");
+  savePrefs(); openApp();
+};
+
+/* ==================== UYGULAMA ==================== */
+// Uygulama ekranını açar, ayar anahtarlarını kayıtlı değerlere göre kurar, haberleri yükler ve zamanlayıcıyı başlatır.
+function openApp(){
+  $("#onbScreen").classList.add("hidden");
+  $("#appScreen").classList.remove("hidden");
+  $("#avatar").textContent=(S.user[0]||"?").toUpperCase();
+  $("#intSel").value=String(S.interval);
+  $("#swOdak").classList.toggle("on",S.odak);
+  $("#swOtoCev").classList.toggle("on",S.otoCev);
+  $("#swRead").classList.toggle("on",S.hideRead);
+  if(!S.cats.includes(S.active) && !["all","saved"].includes(S.active)) S.active="all";
+  renderRanges(); renderNav(); load(true); startTimer();
+}
+// Zaman aralığı düğmelerini çizer; seçilince aralık kaydedilir ve haberler yeniden yüklenir.
+function renderRanges(){
+  const box=$("#rangeBox"); box.innerHTML="";
+  RANGES.forEach(r=>{
+    const b=document.createElement("button");
+    b.className="rbtn"+(S.range===r.id?" on":"");
+    b.innerHTML="<b>"+r.nm+"</b><small>"+r.sub+"</small>";
+    b.onclick=()=>{ S.range=r.id; savePrefs(); renderRanges(); load(true); closeSide(); };
+    box.appendChild(b);
+  });
+}
+// Sol menüyü çizer: Tümü, Araştırma, Kaydedilenler ve seçili başlıklar. Araştırma/sinema seçilince ilgili paneli açar.
+function renderNav(){
+  const box=$("#navBox"); box.innerHTML="";
+  const mk=(id,ic,nm,n)=>{
+    const b=document.createElement("button");
+    b.className=(S.active===id?"on":"");
+    b.innerHTML='<span class="ic">'+ic+'</span><span>'+esc(nm)+'</span>'+(n?'<span class="n">'+n+'</span>':"");
+    b.onclick=()=>{
+      S.active=id; renderNav(); closeSide();
+      if(id==="arastirma"){ stopTimer(); arastirmaModu(true); return; }
+      arastirmaModu(false); startTimer(); load(true);
+      $("#sinemaPanel").classList.toggle("hidden", id!=="sinema");
+      if(id==="sinema") sinemaYukle();
+    };
+    box.appendChild(b);
+  };
+  mk("all","📡","Tümü", S.active==="all"?S.items.length:0);
+  mk("arastirma","🔬","Araştırma", 0);
+  mk("saved","🔖","Kaydedilenler", Object.keys(S.saved).length);
+  S.cats.forEach(id=>{ const c=catInfo(id); mk(id,c.ic,c.nm, S.active===id?S.items.length:0); });
+}
+
+/* ---- yükleme ---- */
+function iskelet(){
+  $("#feed").innerHTML='<div class="liste">'+Array.from({length:7},()=>
+    '<div class="sk"><i style="width:80%"></i><i style="width:100%;height:74px"></i>'+
+    '<div style="display:flex;flex-direction:column;gap:9px"><i style="width:35%"></i>'+
+    '<i style="width:92%;height:16px"></i><i style="width:75%"></i><i style="width:60%"></i></div></div>').join("")+'</div>';
+}
+// Haberleri yükler: kaydedilenler için yerel kayıtlar, diğerleri için seçili başlıkların haberleri apiHaber ile çekilir; tekilleştirilir, çeviri ve açık detaylar geri taşınır, yeni gelenler işaretlenir.
+async function load(iskeletGoster){
+  if(S.loading) return;
+  if(!await sunucuVar()) return sunucuYok();
+  if(S.active==="saved"){
+    S.items=Object.values(S.saved);
+    // Kaydedilenler de çeviri belleğinden faydalansın.
+    S.items.forEach(h=>{ const c=S.ceviri[h.id]; if(c && !h.cevBaslik){ h.cevBaslik=c.b; if(c.o) h.cevOzet=c.o; } });
+    render();
+    if(S.otoCev) cevirGorunen(true);
+    return;
+  }
+
+  S.loading=true; progress(20);
+  if(iskeletGoster) iskelet();
+  $("#mMeta").textContent="Dünya genelindeki kaynaklar taranıyor…";
+
+  // "Tümü" görünümünde ilk 6 başlık, aksi halde seçili başlık yüklenir; her başlık paralel çekilir.
+  const hedefler = S.active==="all" ? S.cats.slice(0,6) : [S.active];
+  let gelen=[];
+  try{
+    const parcalar = await Promise.all(hedefler.map(async (id,i)=>{
+      const ozel = S.custom.find(c=>c.id===id);
+      try{
+        const r = await apiHaber(ozel?"arama":id, ozel?ozel.q:"");
+        progress(20+Math.round((i+1)/hedefler.length*65));
+        return r.map(h=>({...h, kat:id, katAd:catInfo(id).nm}));
+      }catch(e){ console.warn(id,e.message); return []; }
+    }));
+    gelen=[].concat(...parcalar);
+  }finally{ S.loading=false; progress(100); }
+
+  if(!gelen.length){
+    S.items=[]; render();
+    $("#mMeta").textContent="Bu aralıkta haber bulunamadı.";
+    return;
+  }
+
+  // Kategoriler birleşirken aynı olayın farklı sitelerdeki kopyalarını tekle.
+  let liste=NABIZ.tekillestir(gelen).sort((a,b)=>Date.parse(b.tarih)-Date.parse(a.tarih));
+
+  // Yenilemede RSS yeniden ayrıştırıldığı için nesneler yenilenir; daha önce
+  // yapılmış çevirileri ve açık detay panellerini kimliğe göre geri taşı.
+  const arsivCev=new Map((arsivOnbellek?arsivOnbellek.haberler:[]).filter(a=>a.cevBaslik).map(a=>[a.id,a]));
+  liste.forEach(h=>{
+    const c=S.ceviri[h.id];
+    const a=arsivCev.get(h.id);
+    if(c){ h.cevBaslik=c.b; if(c.o) h.cevOzet=c.o; }
+    else if(a && !h.cevBaslik){ h.cevBaslik=a.cevBaslik; if(a.cevOzet) h.cevOzet=a.cevOzet; }   // arka planda çevrilmiş
+    const d=S.detaylar[h.id];
+    if(d){ h.detay=d.detay; h.detayAcik=d.acik; }
+  });
+
+  // Yeni gelen haberleri işaretle
+  const taze=liste.filter(h=>!S.seen[h.id]);
+  liste.forEach(h=>{ h.yeni = !S.seen[h.id] && S.lastFetch>0; });
+  if(S.lastFetch>0 && taze.length) toast(taze.length+" yeni haber geldi.","good");
+  liste.forEach(h=>{ S.seen[h.id]=1; });
+  const anahtarlar=Object.keys(S.seen);
+  if(anahtarlar.length>4000) anahtarlar.slice(0,2000).forEach(k=>delete S.seen[k]);
+  LS.set(userKey("seen"),S.seen);
+
+  S.items=liste; S.lastFetch=Date.now();
+  if(!S.okunduGonderildi){ S.okunduGonderildi=true; okunduBildir(Object.keys(S.read).slice(-500)); }
+  render(); renderNav(); renderTicker();
+  if(S.otoCev) cevirGorunen(true);   // sessiz: her yenilemede bildirim yağmuru olmasın
+}
+// Vekil sunucuya ulaşılamazsa nasıl çalıştırılacağını anlatan hata ekranı gösterir.
+function sunucuYok(){
+  $("#mMeta").textContent="Sunucuya bağlanılamadı.";
+  $("#feed").innerHTML='<div class="empty"><div class="e">🔌</div>'+
+    '<h3>Haber vekili yanıt vermiyor</h3>'+
+    '<p>Haberler tarayıcıda işlenir ama kaynaklara erişmek için yanındaki vekil gerekir '+
+    '(tarayıcı, yabancı siteleri CORS yüzünden doğrudan okuyamaz).</p>'+
+    '<p><b>Bilgisayarında:</b> <code>baslat.bat</code> dosyasını çalıştır ya da '+
+    '<code>node sunucu.js</code> komutunu ver, sonra <code>http://localhost:8777</code> adresini aç.<br>'+
+    '<b>Yayındaki adreste:</b> oturumun düşmüş olabilir — sayfayı yenileyip şifreni gir.</p>'+
+    '<button class="btn primary" onclick="S.sunucu=null;load(true)">Tekrar dene</button></div>';
+}
+
+/* ---- görünüm ---- */
+// Ekranda gösterilecek haberler: dil, arama metni ve okunanları gizle süzgeçleri uygulanır, tarihe göre yeniden eskiye sıralanır.
+function gorunenler(){
+  let l = S.active==="saved" ? Object.values(S.saved) : S.items;
+  if(S.dil!=="hepsi") l=l.filter(h=>h.dil===S.dil);
+  if(S.q){
+    const q=S.q.toLowerCase();
+    l=l.filter(h=>((h.cevBaslik||h.baslik)+" "+(h.cevOzet||h.ozet)+" "+h.kaynak).toLowerCase().includes(q));
+  }
+  if(S.hideRead && S.active!=="saved") l=l.filter(h=>!S.read[h.id]);
+  return l.slice().sort((a,b)=>Date.parse(b.tarih)-Date.parse(a.tarih));
+}
+// Listeyi yeniden çizer; okuma yerinden kopmamak için kaydırma konumunu korur.
+function render(){
+  // Kaydet/okundu/çeviri/detay gibi işlemlerde liste yeniden çizilir;
+  // kullanıcının okuduğu yerden kopmaması için kaydırma konumu korunur.
+  const kaydirma = window.scrollY;
+  renderIc();
+  if(Math.abs(window.scrollY - kaydirma) > 2) window.scrollTo({top:kaydirma});
+}
+const SAYFA_BOY=30;
+let devamGozlem=null;
+// Listeyi çizer: ilk 30 haber, aşağı indikçe 30'ar eklenir; flaş gelişmeler en üstte, geri kalanlar saat gruplarına ayrılır.
+function renderIc(){
+  const liste=gorunenler();
+  // Ilk 30 haber; asagi indikce 30'ar 30'ar eklenir. Filtre/kategori degisince basa doner.
+  // Süzgeç imzası değişince (kategori, arama, dil...) gösterilen sayı başa döner.
+  const imza=[S.active,S.q,S.dil,S.range,S.odak,S.hideRead].join("|");
+  if(imza!==S.gosterImza){ S.gosterImza=imza; S.goster=SAYFA_BOY; }
+  const gosterilen=liste.slice(0,S.goster);
+  const r=RANGES.find(x=>x.id===S.range);
+  $("#mTitle").textContent = S.active==="all"?"Tüm Akış" : S.active==="saved"?"Kaydedilenler" : catInfo(S.active).nm;
+  $("#mMeta").innerHTML = S.active==="saved"
+    ? liste.length+" kayıtlı haber"
+    : liste.length+" haber · <b>"+r.nm+"</b> · saate göre sıralı · son güncelleme "+
+      (S.lastFetch?new Date(S.lastFetch).toLocaleTimeString("tr-TR"):"—");
+  renderDilBar();
+
+  const feed=$("#feed");
+  if(!liste.length){
+    feed.innerHTML='<div class="empty"><div class="e">🗞️</div><h3>Gösterilecek haber yok</h3><p>'+
+      (S.q?"Aramanla eşleşen sonuç çıkmadı. Enter’a basarak tüm dünyada araştırabilirsin."
+          :"Zaman aralığını genişletmeyi ya da değerli haber filtresini kapatmayı dene.")+'</p></div>';
+    return;
+  }
+
+  // Flaş gelişmeler: son 2 saatte düşmüş, gelişmekte olan olaylar en üstte.
+  const flas = gosterilen.filter(h=>h.flas).slice(0,8);
+  const flasHtml = flas.length
+    ? '<section class="flasbolum"><h3><span class="dot"></span>FLAŞ GELİŞMELER'+
+      '<small>son 2 saat · '+flas.length+' haber</small></h3>'+
+      '<div class="liste">'+flas.map(satir).join("")+'</div></section>'
+    : "";
+
+  // Saate göre grupla
+  const gruplar=[]; let aktif=null;
+  for(const h of gosterilen){
+    const d=new Date(h.tarih);
+    const anahtar=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()+"-"+d.getHours();
+    if(!aktif || aktif.anahtar!==anahtar){ aktif={anahtar, baslik:saatBasligi(d), tarih:d, oge:[]}; gruplar.push(aktif); }
+    aktif.oge.push(h);
+  }
+
+  feed.innerHTML = flasHtml + gruplar.map(g=>
+    '<div class="saat"><b>'+esc(g.baslik)+'</b><i></i><span>'+g.oge.length+' haber</span></div>'+
+    '<div class="liste">'+g.oge.map(satir).join("")+'</div>'
+  ).join("") + (liste.length>gosterilen.length ? '<div id="devam" class="empty" style="padding:22px">Daha fazla haber yükleniyor…</div>' : "");
+  // Liste sonundaki "Daha fazla yükleniyor" öğesi ekrana girince 30 haber daha eklenir (IntersectionObserver).
+  if(devamGozlem) devamGozlem.disconnect();
+  const ucEl=$("#devam");
+  if(ucEl && "IntersectionObserver" in window){
+    devamGozlem=new IntersectionObserver(es=>{
+      if(es.some(e=>e.isIntersecting)){ devamGozlem.disconnect(); S.goster+=SAYFA_BOY; render(); }
+    },{rootMargin:"600px"});
+    devamGozlem.observe(ucEl);
+  }
+  ceviriGozle();
+}
+// Haber dili süzgeç düğmelerini çizer (tek dil varsa gizler).
+function renderDilBar(){
+  const sayac={};
+  (S.active==="saved"?Object.values(S.saved):S.items).forEach(h=>{ sayac[h.dil]=(sayac[h.dil]||0)+1; });
+  const diller=Object.keys(sayac).sort((a,b)=>sayac[b]-sayac[a]);
+  if(diller.length<2) return $("#dilBar").innerHTML="";
+  $("#dilBar").innerHTML='<button class="'+(S.dil==="hepsi"?"on":"")+'" data-dil="hepsi">🌍 Tüm diller</button>'+
+    diller.map(d=>'<button class="'+(S.dil===d?"on":"")+'" data-dil="'+d+'">'+(DILLER[d]||d.toUpperCase())+' ('+sayac[d]+')</button>').join("");
+}
+// TL tutarını Türkçe biçimde yazar.
+const tlYaz=n=>Number(n).toLocaleString("tr-TR")+" TL";
+// Tek haber satırının HTML'ini üretir: saat, görsel, kaynak/rozetler, başlık, özet ve eylem düğmeleri (araştır, detay, çevir, kaydet, okundu).
+function satir(h){
+  const d=new Date(h.tarih);
+  const okundu=!!S.read[h.id], kayitli=!!S.saved[h.id];
+  const baslik=h.cevBaslik||h.baslik, ozet=(h.cevOzet!=null?h.cevOzet:h.ozet)||(h.ai&&h.ai.o)||"";
+  const cevrilebilir = h.dil!=="tr" && !h.cevBaslik;
+  return '<article class="hab'+(h.detayAcik?" detayli":"")+(h.yeni?" yeni":"")+(okundu?" okundu":"")+'" data-id="'+esc(h.id)+'">'+
+    '<div class="vakit">'+iki(d.getHours())+":"+iki(d.getMinutes())+'<small>'+agoTR(d)+'</small></div>'+
+    '<button class="gorselbtn" data-a="'+(h.dolayli?"ac":"detay")+'" title="Haber içeriğini aç">'+(h.gorsel
+      ? '<img class="gorsel" src="'+esc(h.gorsel)+'" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'gorsel yok\',textContent:\'📰\'}))">'
+      : '<div class="gorsel yok">📰</div>')+'</button>'+
+    '<div class="ic">'+
+      '<div class="hust">'+
+        '<span>'+(h.ulke||"🌐")+'</span><span class="kay">'+esc(h.kaynak)+'</span>'+
+        (h.kaynakSayisi>1?'<span class="dilrozet" title="Bu haberi veren kaynak sayısı">+'+(h.kaynakSayisi-1)+' kaynak</span>':"")+
+        '<span class="dilrozet">'+(DILKISA[h.dil]||h.dil.toUpperCase())+'</span>'+
+        (h.flas?'<span class="rozet flas">⚡ FLAŞ</span>':"")+
+        (h.yeni?'<span class="rozet yeni">YENİ</span>':"")+
+        (h.atilim&&!h.flas?'<span class="rozet atilim">⚡ ÖNE ÇIKAN</span>':"")+
+        (h.cevBaslik?'<span class="dilrozet" style="color:#38bdf8">ÇEVRİLDİ</span>':"")+
+        (h.ai&&h.ai.p>=8?'<span class="rozet atilim" title="Yapay zeka puanı: '+h.ai.p+'/10">🤖 '+h.ai.p+'/10</span>':"")+
+        (h.oran>=5&&h.eski?'<span class="rozet atilim" title="'+(h.dogrulama==="gecmis"?"Eski fiyat: daha önce izlediğimiz en yüksek fiyat":"Eski fiyat paylaşımda yazılı")+'">🏷️ %'+h.oran+' · '+tlYaz(h.eski)+' → '+tlYaz(h.fiyat)+'</span>'
+          :(h.oran>=5?'<span class="rozet atilim">🏷️ %'+h.oran+' indirim</span>':(h.fiyat&&S.active==="indirim"?'<span class="dilrozet" title="Eski fiyat bulunamadı, indirim doğrulanamadı">'+tlYaz(h.fiyat)+' · doğrulanamadı</span>':"")))+
+      '</div>'+
+      '<a class="hbas" href="'+esc(h.link)+'" target="_blank" rel="noopener">'+esc(baslik)+'</a>'+
+      (ozet?'<p class="hozet">'+esc(ozet)+'</p>':"")+
+      '<div class="halt">'+
+        '<span class="etiket">'+esc(h.katAd||"")+'</span>'+
+        '<button class="mini" data-a="arastir" title="Bu haberi derin araştırmaya al">🔬 Bunu araştır</button>'+
+        (h.dolayli?"":'<button class="mini" data-a="detay">🔍 Detay & künye</button>')+
+        (cevrilebilir?'<button class="mini cev" data-a="cevir">🌐 Türkçeye çevir</button>':"")+
+        '<button class="mini'+(kayitli?" on":"")+'" data-a="kaydet">'+(kayitli?"★ Kayıtlı":"☆ Kaydet")+'</button>'+
+        '<button class="mini" data-a="okundu">'+(okundu?"◉ Okundu":"○ Okundum")+'</button>'+
+      '</div>'+
+    '</div>'+
+    (h.detayAcik?detayHTML(h):"")+
+  '</article>';
+}
+// Detay panelinin HTML'i: yükleniyor/hata durumları, giriş, künye kutuları, özet maddeleri ve fragman bağlantısı.
+function detayHTML(h){
+  if(h.detayYukleniyor) return '<div class="detay"><div class="yukleniyor">Kaynak sayfa okunuyor, künye ve öz çıkarılıyor…</div></div>';
+  if(h.detayHata) return '<div class="detay"><div class="yukleniyor">⚠ '+esc(h.detayHata)+'</div></div>';
+  const d=h.detay; if(!d) return "";
+  return '<div class="detay">'+
+    (d.giris?'<p class="giris">'+esc(d.giris)+'</p>':"")+
+    (d.kunye.length
+      ? '<h5>Künye</h5><div class="kunye">'+d.kunye.map(k=>
+          '<div class="k"><small>'+esc(k.ad)+'</small><b>'+esc(k.deger)+'</b></div>').join("")+'</div>'
+      : "")+
+    (d.ozet.length
+      ? '<h5>Özet · '+d.kelimeSayisi+' kelimelik yazıdan</h5><ul>'+d.ozet.map(c=>'<li>'+esc(c)+'</li>').join("")+'</ul>'
+      : '<div class="yukleniyor">Bu sayfadan okunabilir bir metin çıkarılamadı.</div>')+
+    (d.fragman.length
+      ? '<a class="frag" href="'+esc(d.fragman[0])+'" target="_blank" rel="noopener">▶ Fragmanı izle</a>'
+      : "")+
+  '</div>';
+}
+// Son dakika şeridini ilk 10 haberle doldurur (kesintisiz kayması için liste iki kez eklenir).
+function renderTicker(){
+  const hot=S.items.slice(0,10);
+  if(!hot.length){ $("#ticker").classList.add("hidden"); return; }
+  $("#ticker").classList.remove("hidden");
+  const html=hot.map(h=>'<a href="'+esc(h.link)+'" target="_blank" rel="noopener"><b>'+
+    esc(h.kaynak)+'</b>'+esc(h.cevBaslik||h.baslik)+'</a>').join("");
+  $("#tickTrack").innerHTML=html+html;
+}
+
+/* ---- çeviri ---- */
+/** Haberleri kaynak diline göre gruplayıp çevirir (dil bilgisi akıştan gelir). */
+async function cevirHaberler(liste){
+  const hedef=liste.filter(h=>h.dil!=="tr" && !h.cevBaslik);
+  if(!hedef.length) return 0;
+
+  const dilGruplari=new Map();
+  hedef.forEach(h=>{
+    if(!dilGruplari.has(h.dil)) dilGruplari.set(h.dil,[]);
+    dilGruplari.get(h.dil).push(h);
+  });
+
+  let basarili=0; const hatalar=[];
+  for(const [dil,grup] of dilGruplari){
+    const metinler=[], harita=[];
+    grup.forEach(h=>{
+      harita.push({h,alan:"cevBaslik",i:metinler.length}); metinler.push(h.baslik);
+      if(h.ozet){ harita.push({h,alan:"cevOzet",i:metinler.length}); metinler.push(h.ozet); }
+    });
+    // Sunucuda AI çevirisi en çok 30 metinlik partiyi kabul eder; küçük parçalara böl.
+    const PARTI=25;
+    for(let i=0;i<metinler.length;i+=PARTI){
+      try{
+        const ceviriler=await apiCeviri(metinler.slice(i,i+PARTI), dil);
+        harita.filter(m=>m.i>=i && m.i<i+PARTI).forEach(m=>{
+          const c=ceviriler[m.i-i];
+          if(c && c!==metinler[m.i]) m.h[m.alan]=c;
+        });
+      }catch(e){ hatalar.push(dil.toUpperCase()+": "+e.message); }
+    }
+    grup.forEach(h=>{
+      if(h.cevBaslik) S.ceviri[h.id]={b:h.cevBaslik, o:h.cevOzet||""};
+    });
+    basarili += grup.filter(h=>h.cevBaslik).length;
+  }
+  if(basarili) ceviriKaydet();
+  if(!basarili && hatalar.length) throw new Error(hatalar[0]);
+  return basarili;
+}
+/** Çeviri belleğini diske yazar (sınırlı, geciktirmeli). */
+let ceviriKayitZaman=null;
+function ceviriKaydet(){
+  clearTimeout(ceviriKayitZaman);
+  ceviriKayitZaman=setTimeout(()=>{
+    const anahtarlar=Object.keys(S.ceviri);
+    if(anahtarlar.length>3000) anahtarlar.slice(0,anahtarlar.length-2500).forEach(k=>delete S.ceviri[k]);
+    LS.set(userKey("ceviri"),S.ceviri);
+  },1200);
+}
+/* Otomatik çeviri, ekranda olan haberleri çevirir: ilk yüklemede üsttekiler,
+   aşağı kaydırdıkça gerisi. Hepsini birden çevirmek çeviri kotasını hızla
+   tüketeceği için yalnızca görünen alan + 800 px pay işlenir.                */
+let cevZaman=null, cevCalisiyor=false;
+// Kaydırma ve yeniden çizimden sonra kısa gecikmeyle görünen haberleri çevirmeyi tetikler.
+function ceviriGozle(){
+  clearTimeout(cevZaman);
+  cevZaman=setTimeout(gorunenleriCevir,300);
+}
+// Ekranda görünen yabancı dildeki çevrilmemiş haberleri toplayıp çevirir.
+async function gorunenleriCevir(){
+  if(!S.otoCev || cevCalisiyor) return;
+  const pay=800, grup=[];
+  for(const el of $$(".hab")){
+    const r=el.getBoundingClientRect();
+    if(r.bottom < -pay || r.top > innerHeight+pay) continue;
+    const h=S.items.find(x=>x.id===el.dataset.id);
+    if(h && h.dil!=="tr" && !h.cevBaslik) grup.push(h);
+  }
+  if(!grup.length) return;
+  cevCalisiyor=true;
+  try{ if(await cevirHaberler(grup)) render(); }
+  catch(e){ console.warn("otomatik çeviri:",e.message); }
+  finally{ cevCalisiyor=false; }
+}
+window.addEventListener("scroll", ceviriGozle, {passive:true});
+
+/** sessiz=true iken (otomatik çeviri) sadece hata bildirilir.
+ *  Ekranın ilk ekranı küçük ve hızlı bir partide çevrilir ki Türkçe hemen
+ *  görünsün; geri kalanı arkadan gelir. */
+let ceviriNobet=0;
+async function cevirGorunen(sessiz){
+  const liste=gorunenler().slice(0,80);
+  const n=liste.filter(h=>h.dil!=="tr" && !h.cevBaslik).length;
+  if(!n){ if(!sessiz) toast("Çevrilecek yabancı dilde haber yok."); return; }
+
+  const nobet=++ceviriNobet;                 // konu değişirse eski iş iptal edilir
+  const btn=$("#cevirHepsi"); btn.disabled=true; btn.textContent="⏳";
+  let toplam=0;
+  try{
+    for(const parti of [liste.slice(0,14), liste.slice(14)]){
+      if(nobet!==ceviriNobet) return;         // başka bir yükleme devraldı
+      if(!parti.length) continue;
+      toplam += await cevirHaberler(parti);
+      if(nobet!==ceviriNobet) return;
+      render(); renderTicker();
+    }
+    if(!sessiz){
+      if(toplam) toast(toplam+" haber Türkçeye çevrildi.","good");
+      else toast("Çeviri yapılamadı.","bad");
+    }
+  }catch(e){ if(nobet===ceviriNobet) ceviriHatasi(e); }
+  finally{ if(nobet===ceviriNobet){ btn.disabled=false; btn.textContent="🌐"; } }
+}
+/** Çeviri hatasını sebebiyle birlikte gösterir; 429 için ne yapılacağını söyler. */
+function ceviriHatasi(e){
+  const m=String(e.message||e);
+  if(/429|sınırladı|automated/i.test(m)){
+    toast("Çeviri servisi bu adresi geçici olarak sınırladı. Kalıcı çözüm: "+
+          "ücretsiz Google Cloud Translation anahtarı tanımla (KURULUM.md).","bad");
+  }else{
+    toast("Çeviri başarısız: "+m.slice(0,150),"bad");
+  }
+}
+
+/* ---- satır aksiyonları ---- */
+// Akış alanına tıklama: düğme ya da başlık/özet tıklaması ayrıştırılır.
+$("#feed").addEventListener("click", async e=>{
+  const btn=e.target.closest("button[data-a]");
+  const kart=e.target.closest(".hab");
+  if(!kart) return;
+  const id=kart.dataset.id;
+  const h=S.items.find(x=>x.id===id)||S.saved[id];
+  if(!h) return;
+  if(!btn){
+    if(e.target.closest("a.hbas")) okunduYap(id,true);
+    // Özete tıklayınca kısaltmayı aç/kapat (yeniden çizmeden).
+    const oz=e.target.closest("p.hozet");
+    if(oz) oz.classList.toggle("acik");
+    return;
+  }
+
+  const a=btn.dataset.a;
+  // Kaydet: haberi kayıtlılara ekler ya da çıkarır.
+  if(a==="kaydet"){
+    if(S.saved[id]) { delete S.saved[id]; toast("Kayıtlardan çıkarıldı."); }
+    else { S.saved[id]={...h,yeni:false}; toast("Kaydedildi.","good"); }
+    LS.set(userKey("saved"),S.saved); render(); renderNav(); return;
+  }
+  if(a==="okundu"){ okunduYap(id,!S.read[id]); return; }
+  if(a==="arastir"){ haberiArastir((h.cevBaslik||h.baslik).slice(0,120)); return; }
+  // Çevir: tek haberi çevirip yalnızca o kartı yeniden çizer (sayfa en üste atlamasın).
+  if(a==="cevir"){
+    btn.disabled=true; btn.textContent="⏳ Çevriliyor…";
+    try{
+      const adet=await cevirHaberler([h]);
+      if(!adet) throw new Error("çeviri boş döndü");
+      // Tüm listeyi yeniden çizmek sayfayı en üste atıyordu: yalnızca bu haberin kartını güncelle.
+      const kartlar=[...document.querySelectorAll("#feed .hab")].filter(x=>x.dataset.id===id);
+      if(kartlar.length) kartlar.forEach(k=>{ k.outerHTML=satir(h); });
+      else render();
+      renderTicker();
+    }catch(err){
+      ceviriHatasi(err);
+      btn.disabled=false; btn.textContent="🌐 Türkçeye çevir";
+    }
+    return;
+  }
+  // Detay çıkarılamayan (dolaylı) haberde görsele tıklamak kaynak sayfayı yeni sekmede açar.
+  if(a==="ac"){ window.open(h.link,"_blank","noopener"); okunduYap(id,true); return; }
+  // Detay: kaynak sayfa çekilip künye ve özet çıkarılır; yabancı dildeyse özet çevrilir; ikinci tıklama paneli kapatır.
+  if(a==="detay"){
+    if(h.detayAcik){
+      h.detayAcik=false;
+      if(S.detaylar[id]) S.detaylar[id].acik=false;
+      render(); return;
+    }
+    h.detayAcik=true; h.detayYukleniyor=true; h.detayHata=null; render();
+    try{
+      h.detay=await apiDetay(h.link);
+      // Türkçe değilse özeti de çevir (başarısız olursa özgün dilde kalır)
+      if(h.dil!=="tr" && h.detay.ozet.length){
+        try{
+          const c=await apiCeviri(h.detay.ozet, h.dil);
+          if(c && c.length===h.detay.ozet.length) h.detay.ozet=c;
+        }catch(e){ console.warn("detay çevirisi:",e.message); }
+      }
+      S.detaylar[id]={detay:h.detay, acik:true};   // yenilemede açık kalsın
+    }catch(err){ h.detayHata=err.message; }
+    finally{ h.detayYukleniyor=false; render(); }
+  }
+});
+/** Okunan haber kimliklerini arka plana bildirir (okunmamis onemli haber silinmesin diye). */
+let okunduBekleyen=[], okunduZaman=null;
+function okunduBildir(ids){
+  okunduBekleyen.push(...ids); clearTimeout(okunduZaman);
+  okunduZaman=setTimeout(()=>{
+    const idler=[...new Set(okunduBekleyen)].slice(0,500); okunduBekleyen=[];
+    if(idler.length) fetch("api/okundu",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idler})}).catch(()=>{});
+  },2000);
+}
+// Haberi okundu / okunmadı yapar ve kaydeder.
+function okunduYap(id,v){
+  if(v){ S.read[id]=Date.now(); okunduBildir([id]); } else delete S.read[id];
+  LS.set(userKey("read"),S.read); render();
+}
+// Basliga tiklamak da okumaktir (sayfayi bozmadan, yalnizca isaretle).
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a.hbas"); if(!a) return;
+  const k=a.closest(".hab"); const id=k&&k.dataset.id;
+  if(id && !S.read[id]){ S.read[id]=Date.now(); LS.set(userKey("read"),S.read); k.classList.add("okundu"); okunduBildir([id]); }
+});
+// Dil süzgeci düğmesine tıklanınca dil seçilir.
+$("#dilBar").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-dil]"); if(!b) return;
+  S.dil=b.dataset.dil; render();
+});
+
+/* ==================== CANLI GÜNCELLEME ====================
+   Arka plan görevi arşivi her turda yeniler; burada yalnızca küçük bir sürüm
+   numarası yoklanır, değiştiyse liste sessizce yenilenir. */
+setInterval(async ()=>{
+  if(document.hidden || S.loading || !S.cats.length || S.active==="saved") return;
+  if(!$("#arastirma").classList.contains("hidden")) return;
+  try{
+    const r=await fetch("api/arsiv-surum"); if(!r.ok) return;
+    const {g}=await r.json();
+    if(g && arsivOnbellek && g>arsivOnbellek.guncelleme){ arsivOnbellek=null; load(false); }
+  }catch(e){ /* bir sonraki yoklamada tekrar denenir */ }
+},60000);
+
+/* ==================== SİNEMA PANELİ ====================
+   Sinema & Dizi kategorisinde akışın üstünde: yakında vizyonda, şu an
+   vizyonda (Beyazperde) ve yılın en iyi listeleri (liste makalelerinden
+   sıralı madde çıkarımı). Veriler 1 saat bellekte tutulur.               */
+const SIN = NABIZ_SINEMA;
+let sinemaVeri=null, sinemaZaman=0, sinemaYukleniyor=false;
+
+// Afiş görseli yüklenemezse yerine film simgesi koyar.
+function afisYok(img){
+  const d=document.createElement("div"); d.className="yok"; d.textContent="🎬"; img.replaceWith(d);
+}
+// Film afişi kartı: tarih, ad, tür/süre; yakında vizyona girenlerde (0-7 gün) "BUGÜN / N GÜN SONRA" rozeti.
+function afisHTML(f, yakinda){
+  const t=SIN.trTarih(f.tarih);
+  const gunFark=t?Math.round((t-new Date().setHours(0,0,0,0))/864e5):null;
+  const rozet = yakinda && gunFark!=null && gunFark>=0 && gunFark<=7
+    ? '<span class="yeni-rozet">'+(gunFark===0?"BUGÜN":gunFark+" GÜN SONRA")+'</span>' : "";
+  return '<a class="afis" href="'+esc(f.link)+'" target="_blank" rel="noopener">'+
+    (f.afis?'<img src="'+esc(f.afis)+'" alt="" loading="lazy" onerror="afisYok(this)">':'<div class="yok">🎬</div>')+
+    rozet+'<span class="tarih">'+esc(f.tarih||"Tarih yok")+'</span>'+
+    '<b>'+esc(f.ad)+'</b>'+
+    '<small>'+esc([f.tur,f.sure].filter(Boolean).join(" · "))+'</small></a>';
+}
+
+// Seçili tür süzgeci. maddeLinki: kaynak sayfada ilgili maddeye kaydıran bağlantı üretir (#:~:text=).
+let sinemaTur="hepsi";
+/** Maddeye basınca kaynak sayfada o satıra kaydırır (tarayıcı metin parçası: #:~:text=). */
+function maddeLinki(link, ad){
+  return String(link).split("#")[0] + "#:~:text=" + encodeURIComponent(ad);
+}
+// "Yılın listeleri" bölümü: tür düğmeleri, tarama durumu ve liste kartları (ilk 10 madde, gizlenen tekrar sayısı).
+function listeBolumu(d, bol){
+  const toplamTur=SIN.TURLER.length;
+  const sayac={}; d.listeler.forEach(l=>{ sayac[l.tur]=(sayac[l.tur]||0)+1; });
+  const turBar='<div class="turbar" id="turBar">'+
+    '<button data-tur="hepsi" class="'+(sinemaTur==="hepsi"?"on":"")+'">Tümü ('+d.listeler.length+')</button>'+
+    SIN.TURLER.map(t=>'<button data-tur="'+t.id+'" class="'+(sinemaTur===t.id?"on":"")+'"'+(sayac[t.id]?"":" disabled")+'>'+
+      t.ikon+' '+esc(t.ad)+(sayac[t.id]?' ('+sayac[t.id]+')':"")+'</button>').join("")+'</div>';
+  const gorunen=d.listeler.filter(l=>sinemaTur==="hepsi"||l.tur===sinemaTur);
+  const yukleniyor = d.yuklenenTur<toplamTur
+    ? '<div class="sp-yukleniyor">Türler taranıyor… '+d.yuklenenTur+'/'+toplamTur+'</div>' : "";
+  const kartlar = gorunen.length
+    ? '<div class="listeler">'+gorunen.map(l=>
+        '<div class="liste-kart"><span class="tur-etiket">'+l.turIkon+' '+esc(l.turAd)+'</span>'+
+        (l.buYil?"":' <span class="tur-etiket" style="background:rgba(245,158,11,.15);color:#e0aa4e">Tüm zamanlar</span>')+
+        '<a class="bas" href="'+esc(l.link)+'" target="_blank" rel="noopener">'+esc(l.baslik)+'</a>'+
+        '<cite>'+esc(l.kaynak)+' · '+new Date(l.tarih).toLocaleDateString("tr-TR")+'</cite>'+
+        '<ol>'+l.maddeler.slice(0,10).map(m=>'<li><i>'+m.no+'</i><a href="'+esc(maddeLinki(l.link,m.ad))+
+          '" target="_blank" rel="noopener" title="Kaynakta bu sıraya git">'+esc(m.ad)+'</a></li>').join("")+'</ol>'+
+        (l.silinen&&l.silinen.length
+          ? '<div class="tekrar" title="'+esc(l.silinen.map(x=>x.ad+" → "+x.nerede).join("\n"))+'">'+
+            l.silinen.length+' tekrar eden yapım gizlendi</div>' : "")+
+      '</div>').join("")+'</div>'
+    : (d.yuklenenTur<toplamTur ? "" : '<div class="sp-yukleniyor">Bu türde sıralı bir liste makalesi bulunamadı.</div>');
+  return bol("🏆","Yılın listeleri", turBar+yukleniyor+kartlar, "maddeye basınca kaynaktaki sıraya gider");
+}
+
+// Sinema panelini çizer: yakında vizyonda, şu an vizyonda ve yılın listeleri.
+function sinemaCiz(){
+  const p=$("#sinemaPanel");
+  if(!sinemaVeri){ p.innerHTML='<div class="sp-bolum"><div class="sp-yukleniyor">🎬 Vizyon takvimi ve yılın listeleri yükleniyor…</div></div>'; return; }
+  const d=sinemaVeri;
+  const bol=(ikon,bas,ic,not)=>'<div class="sp-bolum"><h3>'+ikon+' '+bas+(not?'<small>'+esc(not)+'</small>':"")+'</h3>'+ic+'</div>';
+  p.innerHTML =
+    (d.takvim.length ? bol("📅","Yakında vizyonda",'<div class="afisler">'+d.takvim.map(f=>afisHTML(f,true)).join("")+'</div>', d.takvim.length+" film · Beyazperde") : "")+
+    (d.vizyon.length ? bol("🎬","Şu an vizyonda",'<div class="afisler">'+d.vizyon.map(f=>afisHTML(f,false)).join("")+'</div>', d.vizyon.length+" film") : "")+
+    listeBolumu(d, bol);
+}
+
+/** Proxy üzerinden sayfa çeker; yönlendirme sonrası gerçek adresi de döndürür
+ *  (sıralamadaki bir maddeye basınca o sitedeki satıra atlamak için). */
+async function sayfaAdresli(u, sn=25000){
+  const c=new AbortController(); const t=setTimeout(()=>c.abort(),sn);
+  try{
+    const r=await fetch("api/sayfa?u="+encodeURIComponent(u),{signal:c.signal});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const son=r.headers.get("X-Son-Adres");
+    return { metin: await r.text(), son: son ? decodeURI(son) : u };
+  } finally { clearTimeout(t); }
+}
+
+/** Tüm türler için liste makalelerini bulur ve çıkarır. Her tür bitince
+ *  ekran güncellenir; tekrarlar her seferinde baştan temizlenir. */
+async function sinemaListeleriYukle(yil){
+  const al=u=>metinGetir("api/sayfa",u,25000);
+  const gorulenLink=new Set();
+  // Özel türler önce: bir bilim kurgu dizisi "Genel" listede de geçiyorsa
+  // bilim kurgu listesinde kalsın, genel listeden silinsin.
+  const sira=[...SIN.TURLER.filter(t=>t.id!=="genel"), SIN.TURLER.find(t=>t.id==="genel")];
+  for(const tur of sira){
+    const bulunan=[];
+    for(const sorgu of tur.sorgu(yil)){
+      if(bulunan.length>=2) break;
+      let adaylar=[];
+      try{ adaylar=NABIZ.bingAyristir(await al(SIN.SIN_URL.liste(sorgu)),"tr"); }catch(e){}
+      adaylar=adaylar
+        .filter(h=>!gorulenLink.has(h.link))
+        .sort((a,b)=>(SIN.yilListesiMi(b.baslik,yil)?1:0)-(SIN.yilListesiMi(a.baslik,yil)?1:0))
+        .slice(0,4);
+      const sonuc=(await havuz(adaylar.map(h=>async()=>{
+        try{
+          const sayfa=await sayfaAdresli(h.link);
+          const m=SIN.listeCikar(sayfa.metin, NABIZ.temizle);
+          if(m.length<5) return null;
+          // Tür sorgudan değil makale başlığından belirlenir.
+          const gercekTur=SIN.TURLER.find(t=>t.id===SIN.turBul(h.baslik, tur.id)) || tur;
+          return {tur:gercekTur.id, turAd:gercekTur.ad, turIkon:gercekTur.ikon,
+            buYil:SIN.yilListesiMi(h.baslik, yil),
+            baslik:h.baslik, kaynak:h.kaynak, link:sayfa.son||h.link, tarih:h.tarih, maddeler:m};
+        }catch(e){ return null; }
+      }),3)).filter(Boolean);
+      // Bulunan listelerden tür başına en çok 2 yeni liste alınır (aynı bağlantı ve başlık tekrarı atlanır).
+      for(const l of sonuc){
+        if(bulunan.length>=2) break;
+        if(gorulenLink.has(l.link) || sinemaVeri.hamListeler.some(x=>x.baslik===l.baslik)) continue;
+        gorulenLink.add(l.link); bulunan.push(l);
+      }
+    }
+    sinemaVeri.hamListeler.push(...bulunan);
+    // Tekrar silme önceliği: bu yılın listeleri > tüm zamanlar; özel tür > genel.
+    const oncelik=l=>(l.buYil?0:10)+(l.tur==="genel"?5:0);
+    sinemaVeri.listeler=SIN.listeleriTekille(
+      [...sinemaVeri.hamListeler].sort((a,b)=>oncelik(a)-oncelik(b)), 3);
+    sinemaVeri.yuklenenTur++;
+    if(S.active==="sinema") sinemaCiz();
+  }
+}
+
+// Sinema verisini yükler: önce sunucunun hazır verisi (api/sinema); yoksa vizyon/takvim sayfaları çekilip afişler hemen gösterilir, listeler arkadan türe tür yüklenir.
+async function sinemaYukle(){
+  if(sinemaYukleniyor) return;
+  if(sinemaVeri && Date.now()-sinemaZaman<36e5){ sinemaCiz(); return; }
+  sinemaYukleniyor=true; sinemaVeri=null; sinemaCiz();
+  // Arka plan görevi hazırladıysa anında göster; yoksa (yerel çalışma) eski yükleyici devreye girer.
+  try{
+    const r=await fetch("api/sinema");
+    const j=r.ok?await r.json():null;
+    if(j && !j.bos){
+      sinemaVeri={vizyon:j.vizyon||[], takvim:j.takvim||[], listeler:j.listeler||[], hamListeler:j.listeler||[], yuklenenTur:SIN.TURLER.length};
+      sinemaZaman=Date.now(); sinemaYukleniyor=false; sinemaCiz(); return;
+    }
+  }catch(e){ /* eski yükleyiciye düş */ }
+  const al=u=>metinGetir("api/sayfa",u,25000);
+  const yil=new Date().getFullYear();
+  try{
+    const [vizyonH, takvimH]=await Promise.all([al(SIN.SIN_URL.vizyon).catch(()=>""), al(SIN.SIN_URL.takvim).catch(()=>"")]);
+    const vizyon=SIN.vizyonAyristir(vizyonH, NABIZ.temizle);
+    const takvim=SIN.vizyonAyristir(takvimH, NABIZ.temizle)
+      .sort((a,b)=>(SIN.trTarih(a.tarih)||0)-(SIN.trTarih(b.tarih)||0));
+
+    // Önce afişler hemen görünsün, listeler arkadan türe tür gelsin.
+    sinemaVeri={vizyon, takvim, listeler:[], hamListeler:[], yuklenenTur:0};
+    sinemaZaman=Date.now();            // listeler yüklenirken sekmeye dönülürse baştan başlamasın
+    sinemaCiz();
+    await sinemaListeleriYukle(yil);
+    return;
+  }catch(e){
+    console.warn("sinema paneli:",e.message);
+    sinemaVeri={vizyon:[],takvim:[],listeler:[],hamListeler:[],yuklenenTur:SIN.TURLER.length};
+  }finally{ sinemaYukleniyor=false; }
+  if(S.active==="sinema") sinemaCiz();
+}
+
+// Tür düğmesine tıklanınca sinema listesi o türe süzülür.
+document.addEventListener("click",e=>{
+  const b=e.target.closest("#turBar button[data-tur]"); if(!b || b.disabled) return;
+  sinemaTur=b.dataset.tur; sinemaCiz();
+});
+
+/* ==================== ARAŞTIRMA MODU ====================
+   Konuyu birden çok kaynakta tarar, metinleri toplar ve yapılandırılmış bir
+   rapor çıkarır. Rapor ÜRETİLMEZ, kaynaklardan ÇIKARILIR: her cümle gerçek
+   bir sayfadan gelir.                                                        */
+const AR = NABIZ_ARASTIRMA;
+let arCalisiyor=false;
+
+// Araştırma ilerleme adımlarını (bitti/sürüyor/bekliyor) çizer.
+function arAdimlar(liste){
+  const kutu=$("#arAdim");
+  kutu.classList.remove("hidden");
+  kutu.innerHTML=liste.map(a=>
+    '<div class="'+a.durum+'"><span class="im">'+
+    (a.durum==="bitti"?"✓":a.durum==="suruyor"?"◌":"·")+'</span>'+esc(a.ad)+
+    (a.not?' <span style="color:var(--mu2)">· '+esc(a.not)+'</span>':"")+'</div>').join("");
+}
+const arBekle = ms => new Promise(r=>setTimeout(r,ms));
+
+/** Gemini metnindeki [1], [2, 5] atiflarini kaynak baglantilarina, ### basliklarini kalin yaziya cevirir. */
+function atifYaz(m,kaynak){
+  return esc(String(m||"").replace(/^#{1,6}\s*(Bölüm:\s*)?(.+)$/gm,"**$2**"))
+    .replace(/\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]/g,(x,liste)=>'<sup>'+liste.split(/\s*,\s*/).map(n=>{
+      const k=(kaynak||[]).find(z=>z.n==n);
+      return k?'<a href="'+esc(k.link)+'" target="_blank" rel="noopener" title="'+esc(k.baslik)+'">['+n+']</a>':'['+n+']';
+    }).join("")+'</sup>')
+    .replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n\s*[-*•] /g,"\n• ").replace(/\n/g,"<br>");
+}
+let arAktifRapor=null;
+// Araştırma raporunu ekrana çizer: özet, bölümler, sözlük, çelişkiler, sonraki adımlar, soru kutusu, kaynakça ve klasik bölümler (tanım, zaman çizelgesi, kavramlar, araçlar, videolar, haberler, kaynaklar).
+function arastirmaCiz(r){
+  arAktifRapor=r;
+  const bol=(ikon,baslik,ic,not)=>ic
+    ? '<div class="rb"><h3>'+ikon+' '+esc(baslik)+(not?'<small>'+esc(not)+'</small>':"")+'</h3>'+ic+'</div>'
+    : "";
+  const liste=(dizi)=>dizi&&dizi.length?'<ul>'+dizi.map(c=>'<li>'+esc(c)+'</li>').join("")+'</ul>':"";
+  const tarih=t=>new Date(t).toLocaleDateString("tr-TR");
+  const haberSatir=h=>'<li><a href="'+esc(h.link)+'" target="_blank" rel="noopener">'+esc(h.cevBaslik||h.baslik)+'</a>'+
+    '<cite>'+esc(h.kaynak||"")+(h.tarih?' · '+tarih(h.tarih):"")+'</cite></li>';
+  const ist=r.istatistik;
+
+  // Derin rapor: yapay zekanin kaynaklardan yazdigi, [n] numarali atiflarla.
+  const atif=atifYaz;
+  const d=r.derin;
+  const derinHtml = d ? (
+    '<div class="rb"><h3>🧠 Özet<small>yapay zeka · '+d.istatistik.sayfa+' sayfa okundu · '+d.istatistik.sorgu+' arama</small></h3>'+
+      '<p>'+atif(d.ozet,d.kaynaklar)+'</p></div>'+
+    d.bolumler.map(b=>'<div class="rb"><h3>'+esc(b.baslik)+'</h3><p>'+atif(b.metin,d.kaynaklar)+'</p></div>').join("")+
+    (d.sozluk&&d.sozluk.length?'<div class="rb"><h3>📖 Sözlük<small>'+d.sozluk.length+' terim</small></h3><ul>'+
+      d.sozluk.map(s=>'<li><b>'+esc(s.terim)+'</b> — '+atif(s.tanim,d.kaynaklar)+'</li>').join("")+'</ul></div>':"")+
+    (d.celiskiler&&d.celiskiler.length?'<div class="rb"><h3>⚖️ Çelişkili / tartışmalı noktalar</h3><ul>'+
+      d.celiskiler.map(c=>'<li>'+atif(String(c),d.kaynaklar)+'</li>').join("")+'</ul></div>':"")+
+    (d.sonrakiAdimlar&&d.sonrakiAdimlar.length?'<div class="rb"><h3>🎯 Sonraki adımlar</h3><ul>'+
+      d.sonrakiAdimlar.map(c=>'<li>'+atif(String(c),d.kaynaklar)+'</li>').join("")+'</ul></div>':"")+
+    (r.id?'<div class="rb"><h3>💬 Rapora soru sor<small>cevaplar yalnızca bu rapora dayanır</small></h3>'+
+      '<div style="display:flex;gap:8px"><input id="arSoru" placeholder="Örn: A ile B arasındaki fark ne? Bunu nasıl uygularım?" style="flex:1">'+
+      '<button class="btn primary" id="arSor">Sor</button></div><div id="arCevap" style="margin-top:12px"></div></div>':"")+
+    '<div class="rb"><h3>📎 Kaynakça<small>'+d.kaynaklar.length+' kaynak</small></h3><ol style="padding-left:20px">'+
+      d.kaynaklar.map(k=>'<li value="'+k.n+'"><a href="'+esc(k.link)+'" target="_blank" rel="noopener">'+esc(k.baslik)+'</a></li>').join("")+'</ol></div>'
+  ) : "";
+
+  $("#arRapor").innerHTML = derinHtml +
+    '<div class="rb"><h3>🔬 '+esc(r.konu)+'<small>'+new Date(r.tarih).toLocaleString("tr-TR")+'</small></h3>'+
+      (r.tanim.length ? r.tanim.map(c=>'<p>'+esc(c)+'</p>').join("")
+        : '<p style="color:var(--mu)">Bu konu için tanım bulunamadı.</p>')+
+      (r.tanimDili==="en"
+        ? '<p style="font-size:12px;color:var(--mu2)">Tanım İngilizce kaynaktan alındı.</p>'
+        : r.tanimDili==="en-cevrildi"
+          ? '<p style="font-size:12px;color:var(--mu2)">Tanım İngilizce kaynaktan alınıp çevrildi.</p>' : "")+
+      (ist?'<p style="font-size:12px;color:var(--mu2)">Taranan: '+ist.wiki+' Wikipedia maddesi · '+ist.sayfa+' web sayfası · '+
+        ist.video+' video ('+ist.altyazi+' altyazı) · '+ist.dunyaUlke+' ülke/dilde '+ist.dunyaHaber+' haber · arşivden '+ist.arsiv+' haber</p>':"")+
+    '</div>'+
+    bol("📚","Ayrıntılı anlatım", r.ayrintili&&r.ayrintili.length
+      ? r.ayrintili.map(b=>'<h4>'+esc(b.baslik)+'</h4>'+liste(b.cumleler)+
+          '<cite><a href="'+esc(b.link)+'" target="_blank" rel="noopener">'+esc(b.kaynak)+'</a></cite>').join("") : "",
+      r.ayrintili?r.ayrintili.length+" bölüm":"")+
+    bol("⏳","Zaman çizelgesi", r.zaman&&r.zaman.length
+      ? '<ul>'+r.zaman.map(z=>'<li><b>'+z.yil+'</b> — '+esc(z.cumle)+'</li>').join("")+'</ul>' : "")+
+    bol("🗺️","Konu haritası", r.harita.length
+      ? '<div class="kutucuk">'+r.harita.map(h=>'<span>'+esc(h)+'</span>').join("")+'</div>' : "",
+      r.harita.length+" başlık")+
+    bol("🔑","Temel kavramlar", r.kavramlar.length
+      ? '<div class="kutucuk">'+r.kavramlar.map(k=>'<span>'+esc(k.terim)+'<b>'+k.puan+'</b></span>').join("")+'</div>' : "")+
+    bol("🛠️","Araçlar ve teknolojiler", r.araclar.length
+      ? '<div class="kutucuk arac">'+r.araclar.map(a=>'<span>'+esc(a.ad)+'<b>'+a.adet+'</b></span>').join("")+'</div>' : "")+
+    bol("⚙️","Nasıl yapılır", liste(r.nasil), r.nasil.length+" alıntı")+
+    bol("💡","Kullanım örnekleri", liste(r.ornekler))+
+    bol("📄","Web kaynaklarından özetler", r.kaynakOzetleri&&r.kaynakOzetleri.length
+      ? r.kaynakOzetleri.map(k=>'<h4><a href="'+esc(k.link)+'" target="_blank" rel="noopener">'+esc(k.baslik)+'</a></h4>'+liste(k.cumleler)).join("") : "",
+      r.kaynakOzetleri?r.kaynakOzetleri.length+" sayfa":"")+
+    bol("📰","Güncel gelişmeler", r.haber.length ? '<ul>'+r.haber.map(haberSatir).join("")+'</ul>' : "")+
+    bol("🌍","Dünya basınında", r.dunya&&r.dunya.length
+      ? r.dunya.map(u=>'<h4>'+esc(u.ulke)+'</h4><ul>'+u.haberler.map(haberSatir).join("")+'</ul>').join("") : "",
+      r.dunya?r.dunya.length+" ülke/dil":"")+
+    bol("🗄️","Haber arşivimizden", r.arsiv&&r.arsiv.length ? '<ul>'+r.arsiv.map(haberSatir).join("")+'</ul>' : "",
+      r.arsiv?r.arsiv.length+" haber":"")+
+    bol("▶️","Videolar", r.video.length
+      ? '<div class="vid">'+r.video.map(v=>'<a href="'+esc(v.link)+'" target="_blank" rel="noopener">'+
+          '<b>'+esc(v.baslik)+'</b><small>'+esc(v.kanal)+' · '+esc(v.sure)+' · '+esc(v.izlenme)+'</small>'+
+          (v.aciklama?'<p>'+esc(v.aciklama)+'</p>':"")+
+          (v.bolumler&&v.bolumler.length
+            ? '<div class="bolumlist">'+v.bolumler.slice(0,8).map(b=>
+                '<span><i>'+esc(AR.sureYaz(b.sn))+'</i>'+esc(b.ad)+'</span>').join("")+
+              (v.bolumler.length>8?'<span style="color:var(--mu2)">+'+(v.bolumler.length-8)+' bölüm</span>':"")+
+              '</div>' : "")+
+          (v.geminiOzet
+            ? '<div class="oneCikan"><small>✨ Gemini video özeti</small><span style="white-space:pre-wrap">'+esc(v.geminiOzet)+'</span></div>' : "")+
+          (v.oneCikan&&v.oneCikan.length
+            ? '<div class="oneCikan"><small>🎙 Altyazıdan öne çıkanlar · '+
+              (v.altyaziKelime||0)+' kelime'+(v.altyaziDili==="en"?' · İngilizce':'')+'</small>'+
+              v.oneCikan.map(o=>'<span><i>'+esc(AR.sureYaz(o.sn))+'</i>'+esc(o.metin)+'</span>').join("")+
+              '</div>' : "")+
+        '</a>').join("")+'</div>'
+      : "", "içerik: başlık, tam açıklama ve varsa bölüm listesi")+
+    bol("🔗","Kaynaklar", r.kaynaklar.length
+      ? '<div class="kaynaklar">'+r.kaynaklar.map(k=>'<a href="'+esc(k.link)+'" target="_blank" rel="noopener">'+
+          esc(k.ad)+'</a>').join("")+'</div>' : "", r.kaynaklar.length+" kaynak");
+}
+
+// "Sor" düğmesi: rapora soru sorar (api/arastir-sor), cevabı kaynak atıflarıyla gösterir.
+document.addEventListener("click",async e=>{
+  if(!e.target.closest("#arSor") || !arAktifRapor) return;
+  const soru=$("#arSoru").value.trim(); if(soru.length<3) return;
+  const kutu=$("#arCevap"), btn=$("#arSor"); btn.disabled=true; btn.textContent="⏳";
+  kutu.innerHTML='<p style="color:var(--mu)">Rapor taranıyor…</p>';
+  try{
+    const x=await fetch("api/arastir-sor",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:arAktifRapor.id,soru})});
+    const j=await x.json(); if(!x.ok) throw new Error(j.error||"cevap alınamadı");
+    kutu.innerHTML='<p><b>'+esc(soru)+'</b></p><p>'+atifYaz(j.cevap,arAktifRapor.derin&&arAktifRapor.derin.kaynaklar)+'</p>';
+  }catch(err){ kutu.innerHTML='<p style="color:var(--bad,#f87171)">'+esc(err.message)+'</p>'; }
+  finally{ btn.disabled=false; btn.textContent="Sor"; }
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.id==="arSoru") $("#arSor").click(); });
+
+/** Haber kartindan: konuyu arastirma moduna alip hemen baslatir. */
+function haberiArastir(konu){
+  S.active="arastirma"; renderNav(); closeSide(); stopTimer(); arastirmaModu(true);
+  $("#arKonu").value=konu; arastirmaBaslat(konu);
+}
+
+/** Araştırmayı arka plan görevine (Render) bırakır ve bitene kadar ilerlemeyi gösterir.
+ *  Site hiçbir tarama yapmaz; yalnızca işi başlatır ve sonucu okur. */
+/** Rapor bitmeden: yapay zekanin yazdigi ozet ve biten bolumler hemen gorunur. */
+function kismiCiz(k){
+  const atif=(m)=>atifYaz(m,k.kaynaklar);
+  $("#arRapor").innerHTML='<div class="rb"><h3>🧠 Özet<small>rapor yazılıyor… bölümler geldikçe eklenecek</small></h3><p>'+atif(k.ozet)+'</p></div>'+
+    (k.bolumler||[]).map(b=>'<div class="rb"><h3>'+esc(b.baslik)+'</h3><p>'+atif(b.metin)+'</p></div>').join("");
+}
+async function arastirmaSunucuda(konu){
+  let r;
+  try{ r=await fetch("api/arastir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({konu})}); }
+  catch(e){ throw new Error("Araştırma servisine ulaşılamadı."); }
+  if(r.status===401){ location.reload(); throw new Error("oturum sona erdi"); }
+  if(!r.ok){
+    let m="Araştırma servisi hazır değil (yalnızca yayındaki adreste çalışır).";
+    try{ const j=await r.json(); if(j.error) m=j.error; }catch(e){}
+    throw new Error(m);
+  }
+  const {id}=await r.json();
+  for(let i=0;i<450;i++){          // en çok ~15 dakika
+    await arBekle(2000);
+    let d;
+    try{ const x=await fetch("api/arastir-durum?id="+encodeURIComponent(id)); if(!x.ok) continue; d=await x.json(); }
+    catch(e){ continue; }
+    if(d.adimlar) arAdimlar(d.adimlar);
+    if(d.kismi && d.kismi.ozet) kismiCiz(d.kismi);
+    if(d.durum==="bitti" && d.rapor) return d.rapor;
+    if(d.durum==="hata") throw new Error(d.hata||"araştırma başarısız");
+  }
+  throw new Error("araştırma zaman aşımına uğradı");
+}
+
+// Araştırmayı başlatır; sonuç gelince raporu çizer ve kaydeder.
+async function arastirmaBaslat(konu){
+  if(arCalisiyor) return;
+  if(!konu || konu.length<3) return toast("En az 3 karakterlik bir konu yaz.","bad");
+
+  arCalisiyor=true;
+  const btn=$("#arBasla"); btn.disabled=true; btn.textContent="⏳ Araştırılıyor…";
+  $("#arRapor").innerHTML="";
+  arAdimlar([{id:"baslat",ad:"Araştırma arka plana alınıyor…",durum:"suruyor"}]);
+  try{
+    const rapor=await arastirmaSunucuda(konu);
+    arastirmaCiz(rapor); arKaydet(rapor);
+    toast("Araştırma tamamlandı.","good");
+  }catch(e){
+    toast("Araştırma başarısız: "+e.message.slice(0,140),"bad");
+  }finally{
+    arCalisiyor=false; btn.disabled=false; btn.textContent="🔬 Araştır";
+  }
+}
+
+/* --- kayıtlı raporlar --- */
+// Raporu tarayıcı belleğine kaydeder: aynı konulu eski kayıt çıkarılır, yenisi başa eklenir, en çok 4 rapor tutulur
+function arKaydet(rapor){
+  const hepsi=LS.get(userKey("arastirma"),[]);
+  const kalan=hepsi.filter(r=>r.konu.toLowerCase()!==rapor.konu.toLowerCase());
+  kalan.unshift(rapor);
+  LS.set(userKey("arastirma"), kalan.slice(0,4));
+  arKayitlariCiz();
+}
+let arSunucuListe=[];
+// Kayıtlı raporlar düğmelerini çizer: yerel kayıtlar ve sunucudaki arka plan raporlardan yerelde olmayanlar listelenir
+function arKayitlariCiz(){
+  const hepsi=LS.get(userKey("arastirma"),[]);
+  const yerel=new Set(hepsi.map(r=>r.konu.toLowerCase()));
+  const sunucu=arSunucuListe.filter(x=>!yerel.has(x.konu.toLowerCase()));
+  $("#arKayitlar").innerHTML = (hepsi.length||sunucu.length)
+    ? '<span style="font-size:12px;color:var(--mu2);align-self:center">Kayıtlı:</span>'+
+      hepsi.map((r,i)=>'<button data-i="'+i+'">'+esc(r.konu)+'</button>').join("")+
+      sunucu.map(x=>'<button data-sid="'+esc(x.id)+'" title="Arka planda takip edilen, kendiliğinden yenilenen rapor">🔄 '+esc(x.konu)+'</button>').join("")
+    : "";
+}
+// Sunucudaki arka planda takip edilen rapor listesini çeker; hata olursa sessizce geçilir ve listeyi yeniler
+async function arSunucuListeYukle(){
+  try{ const r=await fetch("api/arastir-liste"); if(r.ok){ arSunucuListe=(await r.json()).liste||[]; arKayitlariCiz(); } }catch(e){}
+}
+// Düğme tıklaması: sunucu raporu için rapor çekilip gösterilir (hata olursa uyarı), yerel kayıt için bellekteki rapor gösterilir
+$("#arKayitlar").addEventListener("click",async e=>{
+  const sb=e.target.closest("button[data-sid]");
+  if(sb){
+    try{
+      const r=await fetch("api/arastir-rapor?id="+encodeURIComponent(sb.dataset.sid));
+      if(r.ok){ const rap=await r.json(); $("#arKonu").value=rap.konu; $("#arAdim").classList.add("hidden"); arastirmaCiz(rap); }
+    }catch(err){ toast("Rapor açılamadı.","bad"); }
+    return;
+  }
+  const b=e.target.closest("button[data-i]"); if(!b) return;
+  const r=LS.get(userKey("arastirma"),[])[+b.dataset.i];
+  if(r){ $("#arKonu").value=r.konu; $("#arAdim").classList.add("hidden"); arastirmaCiz(r); }
+});
+// Araştırma başlat düğmesi ve konu alanında Enter tuşu araştırmayı başlatır
+$("#arBasla").onclick=()=>arastirmaBaslat($("#arKonu").value.trim());
+$("#arKonu").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#arBasla").click(); });
+
+/** Araştırma ekranını aç/kapat. */
+function arastirmaModu(acik){
+  $("#arastirma").classList.toggle("hidden",!acik);
+  $("#feed").classList.toggle("hidden",acik);
+  $("#dilBar").classList.toggle("hidden",acik);
+  $("#mTitle").textContent = acik ? "Araştırma" : (S.active==="all"?"Tüm Akış":catInfo(S.active).nm);
+  $("#mMeta").textContent  = acik ? "Bir konu yaz, internetten kapsamlı derleme çıkarayım." : $("#mMeta").textContent;
+  if(acik){ arKayitlariCiz(); arSunucuListeYukle(); }
+}
+
+/* ---- zamanlayıcı ---- */
+function startTimer(){
+  stopTimer(); S.counter=S.interval;
+  S.tick=setInterval(()=>{
+    if(!S.live || !S.interval){ $("#cdown").textContent="—"; return; }
+    S.counter--;
+    if(S.counter<=0){ S.counter=S.interval; load(false); }
+    const m=Math.floor(S.counter/60), s=S.counter%60;
+    $("#cdown").textContent = m? m+":"+iki(s) : s+"sn";
+  },1000);
+  $("#livePill").classList.toggle("off",!S.live||!S.interval);
+  if(!S.interval) $("#cdown").textContent="—";
+}
+const stopTimer = ()=>{ if(S.tick) clearInterval(S.tick); S.tick=null; };
+
+/* ---- üst çubuk ---- */
+$("#refreshBtn").onclick=()=>{ akisOnbellek.clear(); S.counter=S.interval; load(true); };
+$("#cevirHepsi").onclick=()=>cevirGorunen();
+$("#livePill").onclick=()=>{
+  S.live=!S.live; $("#livePill").classList.toggle("off",!S.live||!S.interval);
+  toast(S.live?"Canlı akış açık.":"Canlı akış durduruldu."); S.counter=S.interval;
+};
+$("#intSel").onchange=e=>{ S.interval=+e.target.value; savePrefs(); startTimer(); };
+$("#swOdak").onclick=()=>{ S.odak=!S.odak; $("#swOdak").classList.toggle("on",S.odak); savePrefs();
+  toast(S.odak?"Değerli haber filtresi açık.":"Filtre kapalı, her şey geliyor."); load(true); };
+$("#swOtoCev").onclick=()=>{
+  S.otoCev=!S.otoCev; $("#swOtoCev").classList.toggle("on",S.otoCev); savePrefs();
+  if(S.otoCev) cevirGorunen();
+};
+$("#swRead").onclick=()=>{ S.hideRead=!S.hideRead; $("#swRead").classList.toggle("on",S.hideRead); savePrefs(); render(); };
+$("#editCats").onclick=()=>{ stopTimer(); openOnboard(); };
+
+// Arama kutusu: yazdıkça mevcut listede süzer; Enter'a basınca konuyu özel başlık olarak ekleyip tüm dünyada arar.
+let qTimer=null;
+$("#qBox").addEventListener("input",e=>{ S.q=e.target.value.trim(); clearTimeout(qTimer); qTimer=setTimeout(render,180); });
+$("#qBox").addEventListener("keydown",e=>{
+  if(e.key!=="Enter") return;
+  const v=e.target.value.trim(); if(v.length<2) return;
+  const id="q_"+v.toLowerCase().replace(/[^a-z0-9ğüşıöç]+/gi,"_").slice(0,26);
+  if(!S.custom.some(c=>c.id===id)) S.custom.push({id,nm:v,q:v});
+  if(!S.cats.includes(id)) S.cats.push(id);
+  S.q=""; e.target.value=""; S.active=id;
+  savePrefs(); renderNav(); load(true);
+  toast('"'+v+'" tüm dünyada araştırılıyor…');
+});
+
+/* ---- menü ---- */
+$("#avatar").onclick=e=>{
+  e.stopPropagation();
+  if($(".menu")) return $(".menu").remove();
+  const m=document.createElement("div"); m.className="menu";
+  m.innerHTML='<div class="who"><b>'+esc(S.user)+'</b><small>'+S.cats.length+' başlık takip ediliyor</small></div>'+
+    '<button data-m="theme">🌓 Tema değiştir</button>'+
+    '<button data-m="cats">⚙ Başlıkları düzenle</button>'+
+    '<button data-m="clear">🧹 Okundu geçmişini temizle</button>'+
+    '<button data-m="cihaz">📱 Kayıtlı cihazlar</button>'+
+    '<button data-m="out">⎋ Çıkış yap</button>';
+  $("#appScreen").appendChild(m);
+  m.onclick=ev=>{
+    const k=ev.target.closest("button")?.dataset.m; if(!k) return;
+    m.remove();
+    if(k==="theme"){ const t=document.documentElement.dataset.theme==="dark"?"light":"dark";
+      document.documentElement.dataset.theme=t; savePrefs(); }
+    if(k==="cats"){ stopTimer(); openOnboard(); }
+    if(k==="clear"){ S.read={}; LS.set(userKey("read"),{}); render(); toast("Okundu geçmişi temizlendi."); }
+    if(k==="out") logout();
+    if(k==="cihaz") cihazlarAc();
+  };
+};
+
+/* ---- kayıtlı cihazlar ---- */
+// Tarayıcı bilgisinden kısa cihaz adı çıkarır (ör. "Chrome · Windows").
+function cihazAdi(ua){
+  const t=/Edg\//.test(ua)?"Edge":/OPR\//.test(ua)?"Opera":/Firefox\//.test(ua)?"Firefox":/Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"Tarayıcı";
+  const s=/Android/.test(ua)?"Android":/iPhone|iPad/.test(ua)?"iPhone/iPad":/Windows/.test(ua)?"Windows":/Mac OS/.test(ua)?"Mac":/Linux/.test(ua)?"Linux":"";
+  return t+(s?" · "+s:"");
+}
+// Kayıtlı cihazlar penceresini açar: listeyi sunucudan çeker, her cihaz için "Kaldır" düğmesi gösterir.
+async function cihazlarAc(){
+  const kutu=document.createElement("div");
+  kutu.style.cssText="position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px";
+  kutu.innerHTML='<div style="width:100%;max-width:520px;max-height:80dvh;overflow:auto;background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:20px">'+
+    '<div style="display:flex;align-items:center;margin-bottom:14px"><b style="font-size:17px">📱 Kayıtlı cihazlar</b>'+
+    '<button class="mini" data-k="kapat" style="margin-left:auto">✕ Kapat</button></div>'+
+    '<p style="font-size:12.5px;color:var(--mu);margin-bottom:12px">Bu cihazlar e-posta kodu sormadan girer. Kaldırdığın cihaz bir dahaki girişte yeniden kod ister.</p>'+
+    '<div id="cihazListe" style="display:flex;flex-direction:column;gap:9px">Yükleniyor…</div></div>';
+  document.body.appendChild(kutu);
+  // Liste sunucudan çekilip çizilir
+  const ciz=async()=>{
+    const el=kutu.querySelector("#cihazListe");
+    try{
+      const r=await fetch("/api/cihazlar"); if(!r.ok) throw new Error("HTTP "+r.status);
+      const {cihazlar}=await r.json();
+      const tarih=s=>new Date(s*1000).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"});
+      el.innerHTML=cihazlar.length?cihazlar.map(c=>
+        '<div style="display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:11px;background:var(--panel2);border:1px solid '+(c.bu?"var(--acc)":"var(--bd)")+'">'+
+          '<div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(cihazAdi(c.ua||""))+(c.bu?' <span class="dilrozet" style="color:var(--acc)">BU CİHAZ</span>':"")+'</b>'+
+          '<div style="font-size:11.5px;color:var(--mu);margin-top:3px">'+esc(c.yer||"konum yok")+' · ilk giriş '+tarih(c.ilk)+' · son '+tarih(c.son)+'</div></div>'+
+          '<button class="mini" data-sil="'+esc(c.id)+'" data-bu="'+(c.bu?1:0)+'">🗑 Kaldır</button></div>').join("")
+        :"Kayıtlı cihaz yok.";
+    }catch(e){ el.textContent="Liste alınamadı: "+e.message; }
+  };
+  kutu.onclick=async e=>{
+    if(e.target===kutu||e.target.closest('[data-k="kapat"]')) return kutu.remove();
+    const b=e.target.closest("button[data-sil]"); if(!b) return;
+    const bu=b.dataset.bu==="1";
+    if(!confirm(bu?"Bu cihazı kaldırırsan hemen çıkış yapılır ve yeniden e-posta kodu gerekir. Emin misin?":"Bu cihaz kaldırılsın mı? O cihaz bir dahaki girişte kod ister.")) return;
+    b.disabled=true;
+    const r=await fetch("/api/cihaz-sil",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.sil})});
+    if(!r.ok){ b.disabled=false; return toast("Kaldırılamadı (HTTP "+r.status+")."); }
+    if(bu) return location.reload();
+    toast("Cihaz kaldırıldı.","good"); ciz();
+  };
+  ciz();
+}
+document.addEventListener("click",()=>{ const m=$(".menu"); if(m) m.remove(); });
+
+/* ---- mobil kenar çubuğu ---- */
+function closeSide(){ $("#side").classList.remove("open"); const b=$("#backdrop"); if(b) b.remove(); }
+$("#mOpen").onclick=e=>{
+  e.stopPropagation();
+  $("#side").classList.add("open");
+  const b=document.createElement("div"); b.id="backdrop"; b.onclick=closeSide;
+  $("#appScreen").appendChild(b);
+};
+
+/* ---- klavye ---- */
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"){ if(e.key==="Escape") e.target.blur(); return; }
+  if(e.key==="/"){ e.preventDefault(); $("#qBox")?.focus(); }
+  if(e.key.toLowerCase()==="r") $("#refreshBtn")?.click();
+  if(e.key.toLowerCase()==="c") $("#cevirHepsi")?.click();
+  if(e.key>="1"&&e.key<="5"){ const r=RANGES[+e.key-1]; if(r&&S.user){ S.range=r.id; savePrefs(); renderRanges(); load(true); } }
+});
+
+/* ---- açılış ---- */
+(function boot(){
+  setAuthMode("login");
+  const s=LS.get("hm_session",null), users=LS.get("hm_users",{});
+  if(s && users[s]){ S.h=LS.get("hm_h",users[s].h||""); startSession(s); profilCek(); }
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden && S.user && S.live && S.interval && Date.now()-S.lastFetch>S.interval*1000) load(false);
+  });
+})();
+</script>
+</body>
+</html>

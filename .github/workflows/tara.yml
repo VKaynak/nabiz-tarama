@@ -1,0 +1,34 @@
+# Saatte bir haber taramasi: kaynaklari tarar, cevirir, yapay zeka ile puanlar ve arsivi Worker'a yazar.
+name: haber-tara
+on:
+  schedule:
+    - cron: "7 * * * *"       # her saat basi + 7 dk
+  workflow_dispatch: {}        # elle de baslatilabilir
+permissions:
+  contents: write              # canli tutma commit'i icin
+concurrency:
+  group: haber-tara
+  cancel-in-progress: false
+jobs:
+  tara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # NABIZ_TEK=1: bir tur calisip cikar. Anahtar depo gizlisinden gelir, kodda yoktur.
+      - run: node sunucu.js 8777
+        env:
+          NABIZ_TEK: "1"
+          ALTYAZI_ANAHTARI: ${{ secrets.ALTYAZI_ANAHTARI }}
+      # GitHub, 60 gun hareketsiz acik depolarda zamanlanmis isi kapatir: son commit 50 gunu gectiyse bos commit atilir.
+      - name: canli tut
+        run: |
+          son=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - son )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "canli tut" && git push
+          fi
